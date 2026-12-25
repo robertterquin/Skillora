@@ -15,7 +15,7 @@ import {
 } from "@/types/owl";
 import { aiService } from "@/services/aiService";
 import { consultationService } from "@/services/consultationService";
-import { createClient } from "@/lib/supabase";
+import { getSupabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 import { playMechanicalClick, playChime, playStampThud } from "@/lib/workbench-audio";
 import { speakWithUniformMaleVoice, stopUniformVoice } from "@/lib/voice";
@@ -102,7 +102,7 @@ export function useOwlChat(options: UseOwlChatOptions = {}) {
     userRef.current = currentUser;
   }, [currentUser]);
 
-  const supabase = useMemo(() => createClient(), []);
+  const supabase = useMemo(() => getSupabase(), []);
   const [isSyncingCloud, setIsSyncingCloud] = useState(false);
 
   const [consultations, setConsultations] = useState<OwlConsultation[]>([]);
@@ -126,6 +126,32 @@ export function useOwlChat(options: UseOwlChatOptions = {}) {
   useEffect(() => {
     consultationsRef.current = consultations;
   }, [consultations]);
+
+  const prevUserIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const prevId = prevUserIdRef.current;
+    const nextId = currentUser?.id ?? null;
+    prevUserIdRef.current = nextId;
+    if (prevId && !nextId) {
+      const freshId =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `consultation-${Date.now()}`;
+      const freshSession: OwlConsultation = {
+        id: freshId,
+        title: "New Inquiry",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        messages: INITIAL_MESSAGES,
+        outcomeTag: "inquiry",
+      };
+      setConsultations([freshSession]);
+      setActiveConsultationId(freshId);
+      setMessages(INITIAL_MESSAGES);
+      setUserProfile({});
+      setInputText("");
+    }
+  }, [currentUser?.id]);
 
   useEffect(() => {
     const fromAccount = currentUser?.user_metadata?.owl_profile as OwlProfile | undefined;

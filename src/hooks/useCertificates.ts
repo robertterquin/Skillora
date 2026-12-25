@@ -22,7 +22,10 @@ export function useCertificates(userId: string | null, authReady: boolean) {
     const localIds = readJSON<string[]>(STORAGE_KEYS.certifiedSkills, []).map(normalizeSkillId);
     setCertifiedSkillIds(localIds);
 
-    if (!userId) return;
+    if (!userId) {
+      setShares({});
+      return;
+    }
 
     const supabase = getSupabase();
     const table = () => supabase.from("user_certifications");

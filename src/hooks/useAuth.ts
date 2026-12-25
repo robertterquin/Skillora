@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { User, Session } from "@supabase/supabase-js";
-import { createClient } from "@/lib/supabase";
+import { getSupabase } from "@/lib/supabase";
+import { clearUserLocalData, readString, writeString, STORAGE_KEYS } from "@/lib/storage";
 
 export interface UseAuthReturn {
   user: User | null;
@@ -12,22 +13,40 @@ export interface UseAuthReturn {
   signOut: () => Promise<void>;
 }
 
-export function useAuth(): UseAuthReturn {
+const AuthContext = createContext<UseAuthReturn | null>(null);
+
+function isolateAccountStorage(nextUserId: string | null) {
+  if (!nextUserId) return;
+  const previousUserId = readString(STORAGE_KEYS.lastUserId);
+  if (previousUserId && previousUserId !== nextUserId) {
+    clearUserLocalData();
+  }
+  writeString(STORAGE_KEYS.lastUserId, nextUserId);
+}
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const supabase = createClient();
+    const supabase = getSupabase();
     let mounted = true;
 
     async function initAuth() {
       try {
-        const { data: { user: currentUser } } = await supabase.auth.getUser();
-        if (mounted) {
-          setUser(currentUser);
-          setIsLoading(false);
+        const [{ data: sessionData }, { data: userData }] = await Promise.all([
+          supabase.auth.getSession(),
+          supabase.auth.getUser(),
+        ]);
+        if (!mounted) return;
+        const resolvedUser = userData.user ?? null;
+        if (resolvedUser) {
+          isolateAccountStorage(resolvedUser.id);
         }
+        setSession(resolvedUser ? sessionData.session : null);
+        setUser(resolvedUser);
+        setIsLoading(false);
       } catch {
         if (mounted) setIsLoading(false);
       }
@@ -35,12 +54,16 @@ export function useAuth(): UseAuthReturn {
 
     initAuth();
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      if (mounted) {
-        setSession(newSession);
-        setUser(newSession?.user ?? null);
-        setIsLoading(false);
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, newSession) => {
+      if (!mounted) return;
+      if (event === "SIGNED_OUT") {
+        clearUserLocalData();
+      } else if (newSession?.user) {
+        isolateAccountStorage(newSession.user.id);
       }
+      setSession(newSession);
+      setUser(newSession?.user ?? null);
+      setIsLoading(false);
     });
 
     return () => {
@@ -49,18 +72,31 @@ export function useAuth(): UseAuthReturn {
     };
   }, []);
 
-  const signOut = async () => {
-    const supabase = createClient();
-    await supabase.auth.signOut();
+  const signOut = useCallback(async () => {
+    clearUserLocalData();
+    await getSupabase().auth.signOut();
     setUser(null);
     setSession(null);
-  };
+  }, []);
 
-  return {
-    user,
-    session,
-    isLoading,
-    isAuthenticated: !!user,
-    signOut,
-  };
+  const value = useMemo<UseAuthReturn>(
+    () => ({
+      user,
+      session,
+      isLoading,
+      isAuthenticated: !!user,
+      signOut,
+    }),
+    [user, session, isLoading, signOut]
+  );
+
+  return React.createElement(AuthContext.Provider, { value }, children);
+}
+
+export function useAuth(): UseAuthReturn {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error("useAuth must be used inside AuthProvider");
+  }
+  return ctx;
 }
