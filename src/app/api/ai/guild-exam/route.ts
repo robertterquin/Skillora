@@ -342,6 +342,24 @@ const CURATED_EXAMS: Record<string, GuildExamPayload> = {
   },
 };
 
+function findCuratedExam(rawSlug?: string, rawTitle?: string): GuildExamPayload | null {
+  const cleanSlug = (typeof rawSlug === "string" ? rawSlug : "")
+    .toLowerCase()
+    .trim()
+    .replace(/-[0-9a-f]{8}$/, "");
+  if (cleanSlug && CURATED_EXAMS[cleanSlug]) {
+    return CURATED_EXAMS[cleanSlug];
+  }
+  const normalizedTitle = (typeof rawTitle === "string" ? rawTitle : "").trim().toLowerCase();
+  const titleSlug = normalizedTitle.replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+  for (const [key, exam] of Object.entries(CURATED_EXAMS)) {
+    if (titleSlug === key || exam.craftTitle.toLowerCase() === normalizedTitle) {
+      return exam;
+    }
+  }
+  return null;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const { skillTitle, skillSummary, steps, skillSlug } = await req.json();
@@ -350,11 +368,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "skillTitle is required" }, { status: 400 });
     }
 
-    const cleanSlug = (skillSlug || skillTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-")).toLowerCase();
-    for (const [key, exam] of Object.entries(CURATED_EXAMS)) {
-      if (cleanSlug.includes(key) || key.includes(cleanSlug)) {
-        return NextResponse.json({ exam });
-      }
+    const curated = findCuratedExam(skillSlug, skillTitle);
+    if (curated) {
+      return NextResponse.json({ exam: curated });
     }
 
     const auth = await getRequestAuth(req);
@@ -409,6 +425,70 @@ export async function POST(req: NextRequest) {
                   text: "Discontinue all practice for 30 days to reset mental fatigue.",
                   isCorrect: false,
                   rationale: "Prolonged inactivity induces motor decay rather than refined habituation.",
+                },
+              ],
+            },
+            {
+              id: "fallback-q2",
+              questionNumber: 2,
+              practicalCue: "DELIBERATE PRACTICE // ERROR ISOLATION",
+              scenario: `One specific transition inside ${skillTitle} keeps breaking down while the rest of the sequence feels comfortable. What is the highest-leverage way to spend your next 10 minutes?`,
+              options: [
+                {
+                  id: "A",
+                  text: "Repeat the full sequence from the very start every time you make a mistake.",
+                  isCorrect: false,
+                  rationale: "Starting over repeatedly wastes most of the session on parts you already know.",
+                },
+                {
+                  id: "B",
+                  text: "Loop only the failing 2-second boundary slowly until you hit 5 clean passes in a row, then reconnect it to the full sequence.",
+                  isCorrect: true,
+                  rationale: "Isolating the exact transition point maximizes targeted repetitions and resolves the bottleneck directly.",
+                },
+                {
+                  id: "C",
+                  text: "Skip the tricky transition and rely on improvisation whenever it comes up.",
+                  isCorrect: false,
+                  rationale: "Avoiding weak transitions leaves an unreliable gap under real conditions.",
+                },
+                {
+                  id: "D",
+                  text: "Read theory articles for an hour instead of attempting the transition.",
+                  isCorrect: false,
+                  rationale: "Passive reading cannot substitute for targeted feedback loops on the breakdown point.",
+                },
+              ],
+            },
+            {
+              id: "fallback-q3",
+              questionNumber: 3,
+              practicalCue: "RETENTION // VERIFICATION STANDARD",
+              scenario: `How do you reliably confirm you have genuinely retained ${skillTitle} rather than just benefiting from short-term warm-up memory?`,
+              options: [
+                {
+                  id: "A",
+                  text: "Re-test the core benchmark cold on a later day without checking hints or tutorials first.",
+                  isCorrect: true,
+                  rationale: "Cold, unassisted recall after a delay tests durable long-term retention rather than immediate mimicry.",
+                },
+                {
+                  id: "B",
+                  text: "Watch a demonstration video and nod along when each step looks familiar.",
+                  isCorrect: false,
+                  rationale: "Recognition feels like mastery (the illusion of competence) but does not prove execution ability.",
+                },
+                {
+                  id: "C",
+                  text: "Complete one successful attempt immediately after watching the solution.",
+                  isCorrect: false,
+                  rationale: "Immediate repetition mainly reflects short-term working memory.",
+                },
+                {
+                  id: "D",
+                  text: "Practice for 4 straight hours in a single sitting and never revisit it.",
+                  isCorrect: false,
+                  rationale: "Massed cramming fades quickly compared to spaced retrieval across multiple days.",
                 },
               ],
             },

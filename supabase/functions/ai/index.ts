@@ -12,9 +12,9 @@ export const corsHeaders = {
 
 const CURATED_EXAMS: Record<string, any> = {
   "fingerstyle-acoustic-guitar": {
-    examTitle: "Craftsman's Guild Acoustic Guild Examination",
+    examTitle: "Acoustic Guitar Skill Assessment",
     craftTitle: "Fingerstyle Acoustic Guitar Basics",
-    craftHonorific: "Journeyman Fingerstyle Guitarist",
+    craftHonorific: "Fingerstyle Guitarist",
     passingScore: 2,
     questions: [
       {
@@ -116,9 +116,9 @@ const CURATED_EXAMS: Record<string, any> = {
     ],
   },
   "dialing-in-espresso": {
-    examTitle: "Craftsman's Guild Extraction Guild Examination",
+    examTitle: "Specialty Espresso Extraction Skill Assessment",
     craftTitle: "Dialing In Specialty Espresso Extraction",
-    craftHonorific: "Certified Atelier Barista",
+    craftHonorific: "Certified Barista",
     passingScore: 2,
     questions: [
       {
@@ -220,9 +220,9 @@ const CURATED_EXAMS: Record<string, any> = {
     ],
   },
   "artisan-sourdough-bread": {
-    examTitle: "Craftsman's Guild Fermentation Guild Examination",
+    examTitle: "Sourdough Bread Practical Assessment",
     craftTitle: "Artisan Sourdough Bread from Scratch",
-    craftHonorific: "Master Artisan Baker",
+    craftHonorific: "Artisan Baker",
     passingScore: 2,
     questions: [
       {
@@ -647,14 +647,33 @@ async function handleMnemonic(body: Record<string, any>): Promise<Response> {
   return jsonResponse(JSON.parse(content));
 }
 
+function findCuratedExam(rawSlug?: string, rawTitle?: string) {
+  const cleanSlug = (typeof rawSlug === "string" ? rawSlug : "")
+    .toLowerCase()
+    .trim()
+    .replace(/-[0-9a-f]{8}$/, "");
+  if (cleanSlug && CURATED_EXAMS[cleanSlug]) {
+    return CURATED_EXAMS[cleanSlug];
+  }
+  const normalizedTitle = (typeof rawTitle === "string" ? rawTitle : "").trim().toLowerCase();
+  const titleSlug = normalizedTitle.replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+  for (const [key, exam] of Object.entries(CURATED_EXAMS)) {
+    if (titleSlug === key || String(exam.craftTitle || "").toLowerCase() === normalizedTitle) {
+      return exam;
+    }
+  }
+  return null;
+}
+
 async function handleGuildExam(body: Record<string, any>, userId: string | null): Promise<Response> {
   const { skillTitle, skillSummary, steps, skillSlug } = body;
-  const cleanSlug = (skillSlug || (skillTitle || "").toLowerCase().replace(/[^a-z0-9]+/g, "-")).toLowerCase();
+  if (!skillTitle || typeof skillTitle !== "string") {
+    return errorResponse("skillTitle is required", 400);
+  }
 
-  for (const [key, exam] of Object.entries(CURATED_EXAMS)) {
-    if (cleanSlug.includes(key) || key.includes(cleanSlug)) {
-      return jsonResponse({ exam });
-    }
+  const curated = findCuratedExam(skillSlug, skillTitle);
+  if (curated) {
+    return jsonResponse({ exam: curated });
   }
 
   if (!userId) return errorResponse("Sign in to take the assessment for this skill.", 401);
