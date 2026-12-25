@@ -8,7 +8,12 @@ import { THEME_INIT_SCRIPT } from "@/lib/theme";
 const FONTS_URL =
   "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800;900&family=Geist+Mono:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap";
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3001");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Skillora — Master Any Skill, Large or Small",
   description:
     "An intentional learning engine breaking down music, languages, tactile crafts, and micro-skills into structured steps, curated sites, and clear time commitments.",

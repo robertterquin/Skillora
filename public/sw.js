@@ -1,5 +1,6 @@
-const CACHE = "skillora-v1";
+const CACHE = "skillora-v2";
 const APP_SHELL = ["/dashboard", "/library", "/icons/icon-192.png", "/logo.svg"];
+const CACHEABLE_NAV_PATHS = new Set(["/", "/dashboard", "/library"]);
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -22,7 +23,10 @@ self.addEventListener("activate", (event) => {
 
 const isFont = (url) => url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
 const isStaticAsset = (url) =>
-  url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/") || url.pathname === "/logo.svg";
+  url.pathname.startsWith("/_next/static/") ||
+  url.pathname.startsWith("/icons/") ||
+  url.pathname === "/logo.svg" ||
+  url.pathname === "/favicon.ico";
 
 async function cacheFirst(request) {
   const cached = await caches.match(request);
@@ -60,12 +64,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  if (url.searchParams.has("_rsc") || request.headers.get("RSC") === "1") return;
 
   if (isStaticAsset(url)) {
     event.respondWith(cacheFirst(request));
-  } else if (request.mode === "navigate") {
+  } else if (request.mode === "navigate" && CACHEABLE_NAV_PATHS.has(url.pathname)) {
     event.respondWith(networkFirst(request, "/dashboard"));
-  } else {
-    event.respondWith(networkFirst(request));
   }
 });

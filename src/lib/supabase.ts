@@ -29,9 +29,11 @@ export function createAdminClient(): SupabaseClient {
     throw new Error("SUPABASE_SERVICE_ROLE_KEY is not configured on server");
   }
 
-  const supabaseUrl = normalizeSupabaseUrl(
-    process.env.NEXT_PUBLIC_SUPABASE_URL || "https://cvnzhafoxkdnadyrfpli.supabase.co"
-  );
+  const rawUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "").trim();
+  if (!rawUrl) {
+    throw new Error("NEXT_PUBLIC_SUPABASE_URL is not configured on server");
+  }
+  const supabaseUrl = normalizeSupabaseUrl(rawUrl);
 
   return createSupabaseClient(supabaseUrl, serviceKey, {
     auth: {
@@ -67,19 +69,21 @@ export async function invokeEdgeFunction<T = any>(
   payload: Record<string, any>,
   accessToken?: string
 ): Promise<EdgeFunctionResult<T>> {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const rawSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!accessToken) {
     return { data: null, error: new Error("No user session"), fromEdgeFunction: false };
   }
-  if (!supabaseUrl || !anonKey) {
+  if (!rawSupabaseUrl || !anonKey) {
     return {
       data: null,
       error: new Error("Supabase credentials not configured"),
       fromEdgeFunction: false,
     };
   }
+
+  const supabaseUrl = normalizeSupabaseUrl(rawSupabaseUrl);
 
   try {
     const res = await fetch(`${supabaseUrl}/functions/v1/ai?action=${encodeURIComponent(action)}`, {
