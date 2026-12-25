@@ -111,7 +111,7 @@ export function VideoPlayerModal({
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs text-brand-300 hover:text-night-bright underline underline-offset-4 flex items-center gap-1 transition"
+                className="text-xs text-night-text hover:text-night-bright underline underline-offset-4 flex items-center gap-1 transition"
                 title="Search curated YouTube tutorials for this step"
               >
                 <span>Video not working? Search YouTube</span>

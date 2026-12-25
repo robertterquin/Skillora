@@ -145,7 +145,7 @@ function HeaderContent({ activePath }: HeaderProps = {}) {
   const navLinks = currentUser ? SIGNED_IN_LINKS : SIGNED_OUT_LINKS;
 
   return (
-    <header className="sticky top-2 sm:top-3.5 z-40 w-full flex justify-center pointer-events-none px-3 sm:px-6 print:hidden">
+    <header className="sticky top-0 z-40 w-full flex justify-center pointer-events-none pt-2 sm:pt-3 pb-1 px-3 sm:px-6 print:hidden">
       <div className={PILL_SURFACE_CLASS}>
         <Link
           href={currentUser ? "/dashboard" : "/"}
@@ -367,7 +367,7 @@ function HeaderContent({ activePath }: HeaderProps = {}) {
 
 function HeaderFallback() {
   return (
-    <header className="sticky top-2 sm:top-3.5 z-40 w-full flex justify-center pointer-events-none px-3 sm:px-6 print:hidden">
+    <header className="sticky top-0 z-40 w-full flex justify-center pointer-events-none pt-2 sm:pt-3 pb-1 px-3 sm:px-6 print:hidden">
       <div className={PILL_SURFACE_CLASS}>
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-surface-muted" />

@@ -83,7 +83,7 @@ export function ConsultationSidebar({
     <>
       {isOpen && (
         <div
-          className="fixed inset-0 z-40 bg-night/30 backdrop-blur-xs md:hidden transition-opacity"
+          className="fixed inset-0 z-50 bg-night/30 backdrop-blur-xs md:hidden transition-opacity"
           onClick={onToggle}
           aria-hidden="true"
         />
@@ -91,7 +91,7 @@ export function ConsultationSidebar({
 
       <aside
         className={`
-          fixed top-0 md:top-16 bottom-0 left-0 z-40 md:z-30 w-72 md:w-64 bg-canvas border-r border-surface-border flex flex-col transition-all duration-300 ease-in-out select-none overflow-hidden
+          fixed md:absolute inset-y-0 left-0 z-50 md:z-30 w-72 md:w-64 bg-canvas border-r border-surface-border flex flex-col transition-all duration-300 ease-in-out select-none overflow-hidden
           ${
             isOpen
               ? "translate-x-0 opacity-100 shadow-xl md:shadow-none"

@@ -148,6 +148,16 @@ body {
   letter-spacing: -0.015em;
 }
 
+body[data-modal-open="true"] {
+  overflow: hidden;
+}
+
+html[data-library-lock="true"],
+body[data-library-lock="true"] {
+  overflow: hidden;
+  height: 100dvh;
+}
+
 :focus-visible {
   outline: 2px solid rgb(var(--c-ink));
   outline-offset: 2px;

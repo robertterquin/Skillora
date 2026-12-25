@@ -18,19 +18,17 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])';
 
 const modalStack: symbol[] = [];
-let savedBodyOverflow = "";
 let savedBodyPaddingRight = "";
 
 function lockBodyScroll() {
   const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-  savedBodyOverflow = document.body.style.overflow;
   savedBodyPaddingRight = document.body.style.paddingRight;
-  document.body.style.overflow = "hidden";
+  document.body.dataset.modalOpen = "true";
   if (scrollbarWidth > 0) document.body.style.paddingRight = `${scrollbarWidth}px`;
 }
 
 function unlockBodyScroll() {
-  document.body.style.overflow = savedBodyOverflow;
+  delete document.body.dataset.modalOpen;
   document.body.style.paddingRight = savedBodyPaddingRight;
 }
 

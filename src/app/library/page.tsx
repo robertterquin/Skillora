@@ -43,18 +43,12 @@ export default function SkillLibraryPage() {
   }, []);
 
   useEffect(() => {
-    const originalHtmlOverflow = document.documentElement.style.overflow;
-    const originalBodyOverflow = document.body.style.overflow;
-    const originalBodyHeight = document.body.style.height;
-
-    document.documentElement.style.overflow = "hidden";
-    document.body.style.overflow = "hidden";
-    document.body.style.height = "100vh";
+    document.documentElement.dataset.libraryLock = "true";
+    document.body.dataset.libraryLock = "true";
 
     return () => {
-      document.documentElement.style.overflow = originalHtmlOverflow;
-      document.body.style.overflow = originalBodyOverflow;
-      document.body.style.height = originalBodyHeight;
+      delete document.documentElement.dataset.libraryLock;
+      delete document.body.dataset.libraryLock;
     };
   }, []);
 
@@ -176,7 +170,7 @@ export default function SkillLibraryPage() {
   const latestDraftId = useMemo(() => [...messages].reverse().find((m) => m.skill)?.id, [messages]);
 
   return (
-    <div className="flex-1 flex flex-col h-[calc(100dvh-4rem)] max-h-[calc(100dvh-4rem)] bg-canvas text-ink selection:bg-brand-500 selection:text-white overflow-hidden">
+    <div className="flex-1 flex flex-col min-h-0 bg-canvas text-ink selection:bg-brand-500 selection:text-white overflow-hidden">
       <div className="flex-1 flex h-full overflow-hidden min-h-0 relative">
         <ConsultationSidebar
           consultations={consultations}
