@@ -81,9 +81,10 @@ export async function POST(req: NextRequest) {
 
     const formattedSkill = {
       id: skillId,
+      owner_id: auth.user.id,
       category_id: normalizeCategoryId(skillData.category_id),
       title: skillData.title || "Skillora Practice Discipline",
-      slug: `${slug}-${Math.floor(Math.random() * 1000)}`,
+      slug: `${(slug || "custom-skill").slice(0, 80)}-${skillId.slice(0, 8)}`,
       summary: skillData.summary || "Deliberate practice curriculum.",
       difficulty: skillData.difficulty || "beginner",
       estimated_hours: Number(skillData.estimated_hours) || 2.0,
@@ -103,14 +104,20 @@ export async function POST(req: NextRequest) {
         title: st.title || `Step ${idx + 1}`,
         instructions: st.instructions || "Focus on form and slow deliberate repetitions.",
         estimated_minutes: Math.min(25, Math.max(10, Number(st.estimated_minutes) || 20)),
-        resources: (st.resources || []).map((r) => ({
-          id: crypto.randomUUID(),
-          step_id: stepId,
-          platform_name: r.platform_name || "YouTube Tutorial",
-          url: r.url && r.url !== "https://www.youtube.com" ? r.url : searchQuery,
-          resource_type: r.resource_type || "video",
-          is_free: r.is_free !== false,
-        })),
+        resources: (st.resources || [])
+          .map((r) => {
+            const rawUrl = typeof r.url === "string" ? r.url.trim() : "";
+            const safeUrl =
+              /^https?:\/\//i.test(rawUrl) && rawUrl !== "https://www.youtube.com" ? rawUrl : searchQuery;
+            return {
+              id: crypto.randomUUID(),
+              step_id: stepId,
+              platform_name: r.platform_name || "YouTube Tutorial",
+              url: safeUrl,
+              resource_type: r.resource_type || "video",
+              is_free: r.is_free !== false,
+            };
+          }),
       };
     });
 
@@ -122,6 +129,7 @@ export async function POST(req: NextRequest) {
       await admin.from("skills").upsert(
         {
           id: formattedSkill.id,
+          owner_id: auth.user.id,
           category_id: formattedSkill.category_id,
           title: formattedSkill.title,
           slug: formattedSkill.slug,
@@ -159,11 +167,12 @@ export async function POST(req: NextRequest) {
         finalSteps.forEach((st: { id?: string; resources?: { id?: string; platform_name: string; url: string; resource_type: string; is_free: boolean }[] }) => {
           if (st.id && st.resources) {
             st.resources.forEach((r) => {
+              if (!/^https?:\/\//i.test(String(r.url || ""))) return;
               resourcesToUpsert.push({
                 id: r.id && r.id.length > 20 ? r.id : crypto.randomUUID(),
                 step_id: st.id!,
                 platform_name: r.platform_name || "YouTube Tutorial",
-                url: r.url || "https://www.youtube.com",
+                url: r.url,
                 resource_type: r.resource_type || "video",
                 is_free: r.is_free !== false,
               });

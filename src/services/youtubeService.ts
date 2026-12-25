@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import https from "https";
 
 export interface YouTubeSearchResult {
@@ -7,7 +8,16 @@ export interface YouTubeSearchResult {
   url: string;
 }
 
-const searchCache = new Map<string, YouTubeSearchResult | null>();
+const MAX_CACHE_ENTRIES = 300;
+const searchCache = new Map<string, YouTubeSearchResult>();
+
+function cacheResult(key: string, value: YouTubeSearchResult) {
+  if (searchCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = searchCache.keys().next().value;
+    if (oldestKey) searchCache.delete(oldestKey);
+  }
+  searchCache.set(key, value);
+}
 
 export async function searchTopYouTubeVideo(
   query: string,
@@ -16,8 +26,9 @@ export async function searchTopYouTubeVideo(
   const cleanQuery = query.trim();
   if (!cleanQuery) return null;
 
-  if (searchCache.has(cleanQuery)) {
-    return searchCache.get(cleanQuery) || null;
+  const cached = searchCache.get(cleanQuery);
+  if (cached) {
+    return cached;
   }
 
   return new Promise((resolve) => {
@@ -70,7 +81,7 @@ export async function searchTopYouTubeVideo(
                             url: `https://www.youtube.com/watch?v=${videoId}`,
                           };
 
-                          searchCache.set(cleanQuery, result);
+                          cacheResult(cleanQuery, result);
                           return resolve(result);
                         }
                       }
@@ -90,24 +101,21 @@ export async function searchTopYouTubeVideo(
               channel: "YouTube",
               url: `https://www.youtube.com/watch?v=${match[1]}`,
             };
-            searchCache.set(cleanQuery, result);
+            cacheResult(cleanQuery, result);
             return resolve(result);
           }
 
-          searchCache.set(cleanQuery, null);
           resolve(null);
         });
       }
     );
 
     req.on("error", () => {
-      searchCache.set(cleanQuery, null);
       resolve(null);
     });
 
     req.setTimeout(timeoutMs, () => {
       req.destroy();
-      searchCache.set(cleanQuery, null);
       resolve(null);
     });
   });
@@ -146,7 +154,7 @@ export async function enrichStepsWithYouTube(
             res.url.includes("youtu.be");
 
           if (!isVideo) {
-            return res;
+            return { ...res, id: res.id || crypto.randomUUID(), step_id: res.step_id || st.id };
           }
 
           const query = `${skillTitle} ${st.title} tutorial`;
@@ -155,6 +163,8 @@ export async function enrichStepsWithYouTube(
           if (ytResult) {
             return {
               ...res,
+              id: res.id || crypto.randomUUID(),
+              step_id: res.step_id || st.id,
               platform_name: `YouTube (${ytResult.channel})`,
               url: ytResult.url,
               resource_type: "video" as const,
@@ -163,6 +173,8 @@ export async function enrichStepsWithYouTube(
 
           return {
             ...res,
+            id: res.id || crypto.randomUUID(),
+            step_id: res.step_id || st.id,
             platform_name: "YouTube",
             url: `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`,
             resource_type: "video" as const,
@@ -184,7 +196,7 @@ export async function enrichStepsWithYouTube(
           resources = [
             ...resources,
             {
-              id: undefined,
+              id: crypto.randomUUID(),
               step_id: st.id,
               platform_name: `YouTube (${ytResult.channel})`,
               url: ytResult.url,
@@ -196,7 +208,7 @@ export async function enrichStepsWithYouTube(
           resources = [
             ...resources,
             {
-              id: undefined,
+              id: crypto.randomUUID(),
               step_id: st.id,
               platform_name: "YouTube",
               url: `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`,

@@ -372,13 +372,23 @@ function getSupabaseAdmin() {
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
+const CATEGORY_UUIDS = {
+  music: "11111111-1111-1111-1111-111111111111",
+  language: "22222222-2222-2222-2222-222222222222",
+  life: "33333333-3333-3333-3333-333333333333",
+  tech: "44444444-4444-4444-4444-444444444444",
+} as const;
+
+const VALID_CATEGORY_UUIDS = new Set<string>(Object.values(CATEGORY_UUIDS));
+
 function normalizeCategoryId(cat?: string): string {
-  if (!cat) return "cat-tech";
+  if (!cat) return CATEGORY_UUIDS.life;
+  if (VALID_CATEGORY_UUIDS.has(cat)) return cat;
   const lower = cat.toLowerCase();
-  if (lower.includes("music") || lower.includes("instrument") || lower.includes("sound")) return "cat-music";
-  if (lower.includes("lang") || lower.includes("speak") || lower.includes("script")) return "cat-language";
-  if (lower.includes("life") || lower.includes("craft") || lower.includes("food") || lower.includes("coffee") || lower.includes("bread")) return "cat-life";
-  return "cat-tech";
+  if (lower.includes("music") || lower.includes("instrument") || lower.includes("sound")) return CATEGORY_UUIDS.music;
+  if (lower.includes("lang") || lower.includes("speak") || lower.includes("script")) return CATEGORY_UUIDS.language;
+  if (lower.includes("life") || lower.includes("craft") || lower.includes("food") || lower.includes("coffee") || lower.includes("bread")) return CATEGORY_UUIDS.life;
+  return CATEGORY_UUIDS.tech;
 }
 
 async function searchTopYouTube(query: string): Promise<{ channel: string; url: string } | null> {
@@ -443,7 +453,7 @@ async function chargeAiRequest(userId: string): Promise<Response | null> {
   }
 }
 
-async function handleOwlChat(body: Record<string, any>): Promise<Response> {
+async function handleOwlChat(body: Record<string, any>, userId: string): Promise<Response> {
   const request = sanitizeOwlRequest(body);
   if (!request) {
     return errorResponse("Message is required", 400);
@@ -467,13 +477,14 @@ async function handleOwlChat(body: Record<string, any>): Promise<Response> {
 
   const skillData = reply.skillData;
   const skillId = crypto.randomUUID();
-  const slug = (skillData.title || "craft").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const slug = (skillData.title || "craft").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 
   const formattedSkill = {
     id: skillId,
+    owner_id: userId,
     category_id: normalizeCategoryId(skillData.category_id),
     title: skillData.title || "Skillora Practice Discipline",
-    slug: `${slug}-${Math.floor(Math.random() * 1000)}`,
+    slug: `${(slug || "custom-skill").slice(0, 80)}-${skillId.slice(0, 8)}`,
     summary: skillData.summary || "Deliberate practice curriculum.",
     difficulty: skillData.difficulty || "beginner",
     estimated_hours: Number(skillData.estimated_hours) || 2.0,
@@ -484,21 +495,28 @@ async function handleOwlChat(body: Record<string, any>): Promise<Response> {
   };
 
   const initialSteps = (skillData.steps || []).map((st: any, idx: number) => {
+    const stepId = crypto.randomUUID();
     const searchQuery = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${formattedSkill.title} ${st.title || `Step ${idx + 1}`} tutorial`)}`;
     return {
-      id: crypto.randomUUID(),
+      id: stepId,
       skill_id: skillId,
       step_number: st.step_number || idx + 1,
       title: st.title || `Step ${idx + 1}`,
       instructions: st.instructions || "Focus on form and slow deliberate repetitions.",
       estimated_minutes: Math.min(25, Math.max(10, Number(st.estimated_minutes) || 20)),
-      resources: (st.resources || []).map((r: any) => ({
-        id: crypto.randomUUID(),
-        platform_name: r.platform_name || "YouTube Tutorial",
-        url: r.url && r.url !== "https://www.youtube.com" ? r.url : searchQuery,
-        resource_type: r.resource_type || "video",
-        is_free: r.is_free !== false,
-      })),
+      resources: (st.resources || []).map((r: any) => {
+        const rawUrl = typeof r.url === "string" ? r.url.trim() : "";
+        const safeUrl =
+          /^https?:\/\//i.test(rawUrl) && rawUrl !== "https://www.youtube.com" ? rawUrl : searchQuery;
+        return {
+          id: crypto.randomUUID(),
+          step_id: stepId,
+          platform_name: r.platform_name || "YouTube Tutorial",
+          url: safeUrl,
+          resource_type: r.resource_type || "video",
+          is_free: r.is_free !== false,
+        };
+      }),
     };
   });
 
@@ -509,7 +527,14 @@ async function handleOwlChat(body: Record<string, any>): Promise<Response> {
         return {
           ...st,
           resources: [
-            { id: crypto.randomUUID(), platform_name: `YouTube (${yt.channel})`, url: yt.url, resource_type: "video", is_free: true },
+            {
+              id: crypto.randomUUID(),
+              step_id: st.id,
+              platform_name: `YouTube (${yt.channel})`,
+              url: yt.url,
+              resource_type: "video",
+              is_free: true,
+            },
             ...st.resources,
           ],
         };
@@ -525,6 +550,7 @@ async function handleOwlChat(body: Record<string, any>): Promise<Response> {
     if (admin) {
       await admin.from("skills").upsert({
         id: formattedSkill.id,
+        owner_id: userId,
         category_id: formattedSkill.category_id,
         title: formattedSkill.title,
         slug: formattedSkill.slug,
@@ -545,6 +571,22 @@ async function handleOwlChat(body: Record<string, any>): Promise<Response> {
           estimated_minutes: st.estimated_minutes,
         }))
       );
+
+      const resourcesToUpsert = enrichedSteps.flatMap((st: any) =>
+        (st.resources || [])
+          .filter((r: any) => /^https?:\/\//i.test(String(r.url || "")))
+          .map((r: any) => ({
+            id: r.id,
+            step_id: st.id,
+            platform_name: r.platform_name || "YouTube Tutorial",
+            url: r.url,
+            resource_type: r.resource_type || "video",
+            is_free: r.is_free !== false,
+          }))
+      );
+      if (resourcesToUpsert.length > 0) {
+        await admin.from("learning_resources").upsert(resourcesToUpsert);
+      }
     }
   } catch (err) {
     console.warn("Auto-persist warning:", err);
@@ -857,7 +899,7 @@ Deno.serve(async (req: Request) => {
 
     switch (action) {
       case "owl-chat":
-        return await handleOwlChat(body);
+        return await handleOwlChat(body, userId!);
       case "coach":
         return await handleCoach(body);
       case "mnemonic":
