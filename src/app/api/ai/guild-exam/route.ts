@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authRequired, chargeFallback, getRequestAuth } from "@/lib/server-auth";
-import { openai, createChatCompletion } from "@/lib/openai";
+import { createChatCompletion } from "@/lib/openai";
 import { invokeEdgeFunction } from "@/lib/supabase";
+import { buildGuildExamMessages } from "../../../../../supabase/functions/_shared/coaching";
 
 export interface ExamOption {
   id: "A" | "B" | "C" | "D";
@@ -416,53 +417,8 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const stepsList = Array.isArray(steps)
-      ? steps.map((s: { title?: string; instructions?: string }, idx: number) => `Step ${idx + 1} (${s.title || "Drill"}): ${s.instructions || ""}`).join("\n")
-      : "";
-
-    const prompt = `You are Archimedes, the expert instructor at Skillora.
-A learner has completed all practice drills for the skill: "${skillTitle}".
-Summary of Skill: "${skillSummary || ""}"
-Curriculum Steps:
-${stepsList}
-
-Construct an official 3-question Diagnostic Skill Certification Assessment for this discipline.
-
-CRITICAL ASSESSMENT RULES:
-1. NEVER ask superficial trivia, history, or generic multiple-choice definitions.
-2. Ask REAL-WORLD PRACTICAL SCENARIOS, SENSORY DIAGNOSTICS, AND REAL PROBLEM-SOLVING.
-   The questions must test practical mastery, troubleshooting subtle errors, and sensory cues (visual, tactile, auditory, or timing).
-3. Generate EXACTLY 3 questions. Each question must have 4 options (A, B, C, D) with exactly ONE correct answer and detailed rationales for each option.
-4. Output STRICT JSON matching this schema:
-{
-  "examTitle": "Official Skill Certification Assessment",
-  "craftTitle": "${skillTitle}",
-  "craftHonorific": "e.g. Master Barista, Artisan Baker, Classical Guitarist, Polyglot, Sourdough Baker",
-  "passingScore": 2,
-  "questions": [
-    {
-      "id": "q1",
-      "questionNumber": 1,
-      "scenario": "A 2-3 sentence practical problem, error symptom, or troubleshooting situation.",
-      "practicalCue": "DIAGNOSIS // PRACTICAL OBSERVATION",
-      "options": [
-        { "id": "A", "text": "...", "isCorrect": false, "rationale": "..." },
-        { "id": "B", "text": "...", "isCorrect": true, "rationale": "..." },
-        { "id": "C", "text": "...", "isCorrect": false, "rationale": "..." },
-        { "id": "D", "text": "...", "isCorrect": false, "rationale": "..." }
-      ]
-    }
-  ]
-}`;
-
     const completion = await createChatCompletion({
-      messages: [
-        {
-          role: "system",
-          content: "You are Archimedes, the expert instructor at Skillora. Respond only with valid JSON.",
-        },
-        { role: "user", content: prompt },
-      ],
+      messages: buildGuildExamMessages({ skillTitle, skillSummary, steps }),
       response_format: { type: "json_object" },
       temperature: 0.7,
     });

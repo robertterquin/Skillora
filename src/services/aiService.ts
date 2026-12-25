@@ -1,10 +1,7 @@
 import { authedFetch } from "@/lib/authed-fetch";
-import { createClient } from "@/lib/supabase";
 import { GuildExamPayload } from "@/app/api/ai/guild-exam/route";
 import { Skill } from "@/types/database";
 import { OwlReply, OwlHistoryTurn, OwlContext } from "@/types/owl";
-
-const supabase = createClient();
 
 export interface CoachAdvice {
   diagnosis: string;
@@ -26,6 +23,19 @@ export interface VoiceGradingResult {
   phoneticTip: string;
 }
 
+async function postJson<T>(url: string, body: Record<string, unknown>, fallbackError: string): Promise<T> {
+  const res = await authedFetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || fallbackError);
+  }
+  return (await res.json()) as T;
+}
+
 export const aiService = {
   async chatWithOwl(
     message: string,
@@ -33,38 +43,11 @@ export const aiService = {
     context: OwlContext = {},
     forceMode?: "curriculum"
   ): Promise<OwlReply<Skill>> {
-    const payload = { action: "owl-chat", message, history, context, forceMode };
-
-    try {
-      const { data, error } = await supabase.functions.invoke("ai", {
-        body: payload,
-      });
-
-      if (!error && data && data.owlMessage) {
-        return {
-          mode: data.mode || (data.skill ? "curriculum" : "chat"),
-          owlMessage: data.owlMessage,
-          quickReplies: data.quickReplies || [],
-          suggestions: data.suggestions || [],
-          profile: data.profile,
-          skill: data.skill || null,
-        };
-      }
-    } catch {
-    }
-
-    const res = await authedFetch("/api/ai/owl-chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || "Owl communication failed");
-    }
-
-    const data = await res.json();
+    const data = await postJson<OwlReply<Skill>>(
+      "/api/ai/owl-chat",
+      { message, history, context, forceMode },
+      "Owl communication failed"
+    );
     return {
       mode: data.mode || (data.skill ? "curriculum" : "chat"),
       owlMessage: data.owlMessage,
@@ -82,29 +65,7 @@ export const aiService = {
     userQuestion: string;
     learnerNote?: string;
   }): Promise<CoachAdvice> {
-    try {
-      const { data, error } = await supabase.functions.invoke("ai", {
-        body: { action: "coach", ...params },
-      });
-
-      if (!error && data && data.diagnosis) {
-        return data as CoachAdvice;
-      }
-    } catch {
-    }
-
-    const res = await authedFetch("/api/ai/coach", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(params),
-    });
-
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || "Failed to get coaching advice");
-    }
-
-    return await res.json();
+    return postJson<CoachAdvice>("/api/ai/coach", params, "Failed to get coaching advice");
   },
 
   async reworkStep(params: {
@@ -114,24 +75,11 @@ export const aiService = {
     estimatedMinutes: number;
     direction: "easier" | "harder";
   }): Promise<{ title: string; instructions: string; estimated_minutes: number }> {
-    try {
-      const { data, error } = await supabase.functions.invoke("ai", {
-        body: { action: "rework-step", ...params },
-      });
-      if (!error && data && data.title) return data;
-    } catch {
-    }
-
-    const res = await authedFetch("/api/ai/rework-step", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(params),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || "Failed to rewrite the step");
-    }
-    return await res.json();
+    return postJson<{ title: string; instructions: string; estimated_minutes: number }>(
+      "/api/ai/rework-step",
+      params,
+      "Failed to rewrite the step"
+    );
   },
 
   async getMnemonic(params: {
@@ -139,60 +87,16 @@ export const aiService = {
     stepTitle: string;
     stepInstructions: string;
   }): Promise<MnemonicResult> {
-    try {
-      const { data, error } = await supabase.functions.invoke("ai", {
-        body: { action: "mnemonic", ...params },
-      });
-
-      if (!error && data && data.visualMnemonic) {
-        return data as MnemonicResult;
-      }
-    } catch {
-    }
-
-    const res = await authedFetch("/api/ai/mnemonic", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(params),
-    });
-
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || "Failed to generate mnemonic");
-    }
-
-    return await res.json();
+    return postJson<MnemonicResult>("/api/ai/mnemonic", params, "Failed to generate mnemonic");
   },
 
   async getGuildExam(params: {
     skillTitle: string;
     skillSummary?: string;
-    steps?: any[];
+    steps?: unknown[];
     skillSlug?: string;
   }): Promise<{ exam: GuildExamPayload }> {
-    try {
-      const { data, error } = await supabase.functions.invoke("ai", {
-        body: { action: "guild-exam", ...params },
-      });
-
-      if (!error && data && data.exam) {
-        return data;
-      }
-    } catch {
-    }
-
-    const res = await authedFetch("/api/ai/guild-exam", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(params),
-    });
-
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || "Failed to load guild exam");
-    }
-
-    return await res.json();
+    return postJson<{ exam: GuildExamPayload }>("/api/ai/guild-exam", params, "Failed to load assessment");
   },
 
   async gradeVoice(
@@ -204,18 +108,6 @@ export const aiService = {
     if (audioFile) formData.append("audio", audioFile);
     formData.append("expectedText", expectedText);
     formData.append("language", language);
-    formData.append("action", "grade-voice");
-
-    try {
-      const { data, error } = await supabase.functions.invoke("ai", {
-        body: formData,
-      });
-
-      if (!error && data && data.matchScore !== undefined) {
-        return data as VoiceGradingResult;
-      }
-    } catch {
-    }
 
     const res = await authedFetch("/api/ai/grade-voice", {
       method: "POST",
@@ -227,6 +119,6 @@ export const aiService = {
       throw new Error(err.error || "Failed to grade voice pronunciation");
     }
 
-    return await res.json();
+    return (await res.json()) as VoiceGradingResult;
   },
 };

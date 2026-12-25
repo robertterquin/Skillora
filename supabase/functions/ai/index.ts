@@ -2,6 +2,7 @@ import OpenAI from "npm:openai@^4.68.0";
 import { createClient } from "npm:@supabase/supabase-js@^2.45.6";
 import { sanitizeOwlRequest, buildOwlMessages, parseOwlReply, toOwlReply } from "../_shared/owl.ts";
 import { sanitizeReworkRequest, buildReworkMessages, parseReworkReply } from "../_shared/rework.ts";
+import { buildCoachMessages, buildMnemonicMessages, buildGuildExamMessages } from "../_shared/coaching.ts";
 
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -332,7 +333,7 @@ function getOpenAI(): OpenAI {
   return new OpenAI({ apiKey });
 }
 
-const PRIMARY_MODEL = Deno.env.get("OPENAI_MODEL") || "gpt-6-luna";
+const PRIMARY_MODEL = Deno.env.get("OPENAI_MODEL") || "gpt-4o-mini";
 const FALLBACK_MODEL = "gpt-4o-mini";
 
 async function createChatCompletionWithFallback(
@@ -424,7 +425,7 @@ function errorResponse(message: string, status = 500): Response {
   return jsonResponse({ error: message }, status);
 }
 
-const CHARGED_ACTIONS = new Set(["owl-chat", "coach", "mnemonic", "rework-step", "tts", "grade-voice", "daily-routine"]);
+const CHARGED_ACTIONS = new Set(["owl-chat", "coach", "mnemonic", "rework-step", "tts", "grade-voice"]);
 
 const AI_DAILY_LIMIT = Number(Deno.env.get("AI_DAILY_LIMIT")) || 100;
 
@@ -596,32 +597,18 @@ async function handleOwlChat(body: Record<string, any>, userId: string): Promise
 }
 
 async function handleCoach(body: Record<string, any>): Promise<Response> {
-  const { skillTitle, stepTitle, stepInstructions, userQuestion } = body;
-  if (!userQuestion) return errorResponse("Question is required", 400);
-  const learnerNote = typeof body.learnerNote === "string" ? body.learnerNote.trim().slice(0, 2000) : "";
+  const { skillTitle, stepTitle, stepInstructions, userQuestion, learnerNote } = body;
+  if (!userQuestion || typeof userQuestion !== "string") return errorResponse("Question is required", 400);
 
   const openai = getOpenAI();
-  const systemPrompt = `You are the master technique coach for Skillora.
-Provide concise, actionable advice (max 3 short paragraphs).
-Format response as STRICT JSON:
-{
-  "diagnosis": "1-2 sentence breakdown of why this hurdle is happening.",
-  "muscleMemoryCue": "One memorable tactile/mental cue to lock in.",
-  "actionableDrill": "A 3-minute physical or mental drill to fix it."
-}`;
-
   const response = await createChatCompletionWithFallback(openai, {
-    messages: [
-      { role: "system", content: systemPrompt },
-      {
-        role: "user",
-        content:
-          `Discipline: ${skillTitle}\nStep: ${stepTitle}\nContext: ${stepInstructions}\nLearner Question: ${userQuestion}` +
-          (learnerNote
-            ? `\nThe learner's own notes from practising this step (use them to make the advice specific): ${learnerNote}`
-            : ""),
-      },
-    ],
+    messages: buildCoachMessages({
+      skillTitle,
+      stepTitle,
+      stepInstructions,
+      userQuestion,
+      learnerNote,
+    }),
     response_format: { type: "json_object" },
     temperature: 0.6,
   });
@@ -646,21 +633,11 @@ async function handleReworkStep(body: Record<string, any>): Promise<Response> {
 
 async function handleMnemonic(body: Record<string, any>): Promise<Response> {
   const { skillTitle, stepTitle, stepInstructions } = body;
-  const openai = getOpenAI();
-  const systemPrompt = `You are a memory grandmaster and cognitive coach for Skillora.
-Create a vivid, memorable mental model and physical mnemonic.
-Format JSON:
-{
-  "visualMnemonic": "A vivid 1-2 sentence visual mental image.",
-  "physicalAnchor": "A tactile feeling or physical sensation.",
-  "ruleOfThumb": "A 1-liner rhyme or catchy rule of thumb (max 8 words)."
-}`;
+  if (!stepTitle || typeof stepTitle !== "string") return errorResponse("Step title is required", 400);
 
+  const openai = getOpenAI();
   const response = await createChatCompletionWithFallback(openai, {
-    messages: [
-      { role: "system", content: systemPrompt },
-      { role: "user", content: `Discipline: ${skillTitle}\nStep: ${stepTitle}\nInstructions: ${stepInstructions}` },
-    ],
+    messages: buildMnemonicMessages({ skillTitle, stepTitle, stepInstructions }),
     response_format: { type: "json_object" },
     temperature: 0.8,
   });
@@ -685,38 +662,8 @@ async function handleGuildExam(body: Record<string, any>, userId: string | null)
   if (limited) return limited;
 
   const openai = getOpenAI();
-  const prompt = `You are Archimedes, Master Polymath and Grand Proctor of the Skillora Craftsman's Guild.
-Construct an official 3-question Diagnostic Guild Certification Exam for: "${skillTitle}".
-Summary: "${skillSummary || ""}"
-
-Ask REAL-WORLD PHYSICAL SCENARIOS, SENSORY DIAGNOSTICS, AND MUSCLE-MEMORY TROUBLESHOOTING.
-Output STRICT JSON:
-{
-  "examTitle": "Official Craftsman's Guild Certification Exam",
-  "craftTitle": "${skillTitle}",
-  "craftHonorific": "Certified Master",
-  "passingScore": 2,
-  "questions": [
-    {
-      "id": "q1",
-      "questionNumber": 1,
-      "scenario": "A 2-3 sentence physical problem, error symptom, or practical troubleshooting situation.",
-      "practicalCue": "SENSORY DIAGNOSIS // PHYSICAL PHENOMENON",
-      "options": [
-        { "id": "A", "text": "...", "isCorrect": false, "rationale": "..." },
-        { "id": "B", "text": "...", "isCorrect": true, "rationale": "..." },
-        { "id": "C", "text": "...", "isCorrect": false, "rationale": "..." },
-        { "id": "D", "text": "...", "isCorrect": false, "rationale": "..." }
-      ]
-    }
-  ]
-}`;
-
   const completion = await createChatCompletionWithFallback(openai, {
-    messages: [
-      { role: "system", content: "You are the Grand Proctor of Skillora. Respond only with valid JSON." },
-      { role: "user", content: prompt },
-    ],
+    messages: buildGuildExamMessages({ skillTitle, skillSummary, steps }),
     response_format: { type: "json_object" },
     temperature: 0.7,
   });
@@ -807,38 +754,6 @@ Evaluate pronunciation. Output JSON:
   return jsonResponse(JSON.parse(content));
 }
 
-async function handleDailyRoutine(body: Record<string, any>): Promise<Response> {
-  const { enrolledSkills = [] } = body;
-  const openai = getOpenAI();
-  const summary = enrolledSkills.map((s: any) => `- ${s.title} (${s.difficulty || "general"})`).join("\n");
-
-  const systemPrompt = `You are the master athletic and deliberate practice coach for Skillora.
-Design a cohesive 15-minute daily workout routine that cross-trains the learner.
-Return JSON:
-{
-  "headline": "15-Minute Mastery Workout",
-  "totalMinutes": 15,
-  "blocks": [
-    { "minutes": 5, "skillTitle": "Skill 1", "drillTitle": "Warmup Drill", "action": "Step instructions" },
-    { "minutes": 10, "skillTitle": "Skill 2", "drillTitle": "Focus Drill", "action": "Step instructions" }
-  ],
-  "dailyMantra": "1-sentence inspirational reminder."
-}`;
-
-  const response = await createChatCompletionWithFallback(openai, {
-    messages: [
-      { role: "system", content: systemPrompt },
-      { role: "user", content: `Enrolled Skills:\n${summary}\nCreate today's session.` },
-    ],
-    response_format: { type: "json_object" },
-    temperature: 0.7,
-  });
-
-  const content = response.choices[0]?.message?.content;
-  if (!content) return errorResponse("Daily routine generation failed", 500);
-  return jsonResponse(JSON.parse(content));
-}
-
 async function signedInUserId(req: Request): Promise<string | null> {
   const header = req.headers.get("authorization") || "";
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
@@ -912,10 +827,8 @@ Deno.serve(async (req: Request) => {
         return await handleTts(body);
       case "grade-voice":
         return await handleGradeVoice(req, body);
-      case "daily-routine":
-        return await handleDailyRoutine(body);
       default:
-        return errorResponse(`Action "${action}" is invalid. Supported: owl-chat, coach, mnemonic, guild-exam, tts, grade-voice, daily-routine`, 400);
+        return errorResponse(`Action "${action}" is invalid. Supported: owl-chat, coach, mnemonic, rework-step, guild-exam, tts, grade-voice`, 400);
     }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Internal Server Error";
