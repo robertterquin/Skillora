@@ -8,9 +8,10 @@ import { Skill } from "@/types/database";
 
 export async function POST(req: NextRequest) {
   try {
-    const { skill } = (await req.json()) as { skill?: Skill };
-    if (!skill || !skill.title) {
-      return NextResponse.json({ error: "Skill payload is required" }, { status: 400 });
+    const body = (await req.json().catch(() => null)) as { skill?: Skill } | null;
+    const skill = body?.skill;
+    if (!skill || typeof skill.title !== "string" || !skill.title.trim()) {
+      return NextResponse.json({ error: "Skill payload with title is required" }, { status: 400 });
     }
 
     const user = await getRequestUser(req);
@@ -19,7 +20,7 @@ export async function POST(req: NextRequest) {
     }
 
     const admin = createAdminClient();
-    const rawId = normalizeSkillId(skill.id || "");
+    const rawId = normalizeSkillId(typeof skill.id === "string" ? skill.id : "");
     const skillId = isValidUuid(rawId) ? rawId : crypto.randomUUID();
 
     const { data: existing, error: lookupError } = await admin
@@ -32,28 +33,32 @@ export async function POST(req: NextRequest) {
     const ownedByUser = existing?.owner_id === user.id;
     if (!existing || ownedByUser) {
       const { error } = await writeOwnedSkill(admin, skill, skillId, user.id, { replaceSteps: ownedByUser });
-      if (error) return NextResponse.json({ error }, { status: 500 });
+      if (error) {
+        console.error("writeOwnedSkill failed:", error);
+        return NextResponse.json({ error: "Couldn't save skill changes." }, { status: 500 });
+      }
     }
 
     const { error: enrollError } = await admin
       .from("user_enrollments")
       .upsert({ user_id: user.id, skill_id: skillId, status: "active" }, { onConflict: "user_id,skill_id" });
     if (enrollError) {
-      console.warn("Enrollment upsert note:", enrollError.message);
-      return NextResponse.json({ success: true, skillId, enrolled: false });
+      console.error("Enrollment upsert failed:", enrollError.message);
+      return NextResponse.json({ error: "Couldn't save enrollment." }, { status: 500 });
     }
 
     return NextResponse.json({ success: true, skillId, enrolled: true });
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : "Failed to add skill";
     console.error("API enroll error:", errorMsg);
-    return NextResponse.json({ error: errorMsg }, { status: 500 });
+    return NextResponse.json({ error: "Failed to save skill." }, { status: 500 });
   }
 }
 
 export async function DELETE(req: NextRequest) {
   try {
-    const { skillId } = (await req.json()) as { skillId?: string };
+    const body = (await req.json().catch(() => null)) as { skillId?: unknown } | null;
+    const skillId = typeof body?.skillId === "string" ? body.skillId.trim() : "";
     if (!skillId) return NextResponse.json({ error: "skillId is required" }, { status: 400 });
 
     const user = await getRequestUser(req);
@@ -67,11 +72,15 @@ export async function DELETE(req: NextRequest) {
       .delete()
       .eq("user_id", user.id)
       .eq("skill_id", normId);
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) {
+      console.error("Enrollment delete failed:", error.message);
+      return NextResponse.json({ error: "Failed to remove skill." }, { status: 500 });
+    }
 
     return NextResponse.json({ success: true });
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : "Failed to remove skill";
-    return NextResponse.json({ error: errorMsg }, { status: 500 });
+    console.error("API enroll delete error:", errorMsg);
+    return NextResponse.json({ error: "Failed to remove skill." }, { status: 500 });
   }
 }
