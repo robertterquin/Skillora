@@ -937,6 +937,10 @@ export const INITIAL_SKILLS: Skill[] = [
 
 const CATALOG_SKILL_IDS = new Set(INITIAL_SKILLS.map((s) => normalizeSkillId(s.id)));
 
+export function isCatalogSkill(skillId: string): boolean {
+  return CATALOG_SKILL_IDS.has(normalizeSkillId(skillId));
+}
+
 export function onlyCatalogSkills(skills: Skill[]): Skill[] {
-  return skills.filter((s) => CATALOG_SKILL_IDS.has(normalizeSkillId(s.id)));
+  return skills.filter((s) => isCatalogSkill(s.id));
 }

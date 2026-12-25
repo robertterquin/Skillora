@@ -63,12 +63,13 @@ interface StepResourcesProps {
 }
 
 export function StepResources({ resources, stepTitle, stepId = "", onWatch }: StepResourcesProps) {
-  if (resources.length === 0) return null;
+  const safeResources = resources.filter((res) => /^https?:\/\//i.test(String(res.url || "")));
+  if (safeResources.length === 0) return null;
 
   return (
     <div className="flex flex-wrap gap-2">
-      {resources.map((res) => (
-        <span key={res.id} className="inline-flex items-center gap-0.5">
+      {safeResources.map((res, idx) => (
+        <span key={res.id || `${res.url}-${idx}`} className="inline-flex items-center gap-0.5">
           <ResourceLink res={res} stepTitle={stepTitle} onWatch={onWatch} />
           <FeedbackButtons res={res} stepId={stepId} />
         </span>

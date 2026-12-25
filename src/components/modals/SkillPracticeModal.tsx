@@ -39,9 +39,32 @@ function isLanguage(skill: Skill): boolean {
   return (
     skill.category_id === "cat-language" ||
     skill.category_id === "22222222-2222-2222-2222-222222222222" ||
-    skill.slug.includes("cyrillic") ||
-    skill.slug.includes("language")
+    /\b(cyrillic|russian|spanish|french|german|italian|japanese|korean|hangul|mandarin|chinese|arabic|portuguese|language)\b/i.test(
+      `${skill.slug || ""} ${skill.title || ""}`
+    )
   );
+}
+
+const LANGUAGE_LOCALE_MATCHERS: Array<{ pattern: RegExp; bcp47: string; iso: string }> = [
+  { pattern: /\b(cyrillic|russian)\b/i, bcp47: "ru-RU", iso: "ru" },
+  { pattern: /\bspanish\b/i, bcp47: "es-ES", iso: "es" },
+  { pattern: /\bfrench\b/i, bcp47: "fr-FR", iso: "fr" },
+  { pattern: /\bgerman\b/i, bcp47: "de-DE", iso: "de" },
+  { pattern: /\bitalian\b/i, bcp47: "it-IT", iso: "it" },
+  { pattern: /\b(japanese|hiragana|katakana|kana|kanji)\b/i, bcp47: "ja-JP", iso: "ja" },
+  { pattern: /\b(korean|hangul)\b/i, bcp47: "ko-KR", iso: "ko" },
+  { pattern: /\b(mandarin|chinese|pinyin)\b/i, bcp47: "zh-CN", iso: "zh" },
+  { pattern: /\barabic\b/i, bcp47: "ar-SA", iso: "ar" },
+  { pattern: /\bportuguese\b/i, bcp47: "pt-BR", iso: "pt" },
+];
+
+function detectSpeechLocale(skill: Skill | null): { bcp47: string; iso: string } {
+  if (!skill) return { bcp47: "en-US", iso: "" };
+  const text = `${skill.slug || ""} ${skill.title || ""} ${skill.summary || ""}`;
+  for (const matcher of LANGUAGE_LOCALE_MATCHERS) {
+    if (matcher.pattern.test(text)) return { bcp47: matcher.bcp47, iso: matcher.iso };
+  }
+  return { bcp47: "en-US", iso: "" };
 }
 
 function pronunciationSample(step: SkillStep, languageSkill: boolean): string {
@@ -75,7 +98,8 @@ export function SkillPracticeModal({
   const [activeVideo, setActiveVideo] = useState<WatchRequest | null>(null);
 
   const languageSkill = skill ? isLanguage(skill) : false;
-  const { speak, isSpeaking } = useSpeech(languageSkill ? "ru-RU" : "en-US", index);
+  const speechLocale = detectSpeechLocale(skill);
+  const { speak, isSpeaking } = useSpeech(speechLocale.bcp47, index);
 
   useEffect(() => setShowNotes(false), [index]);
 
@@ -162,9 +186,9 @@ export function SkillPracticeModal({
             <PronunciationTools
               key={`voice-${step.id}`}
               sample={pronunciationSample(step, languageSkill)}
-              language={languageSkill ? "ru" : "en"}
+              language={speechLocale.iso}
               isSpeaking={isSpeaking}
-              onSpeak={(text) => speak(text)}
+              onSpeak={(text) => speak(text, speechLocale.bcp47)}
             />
           )}
 

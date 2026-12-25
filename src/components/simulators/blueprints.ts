@@ -274,51 +274,51 @@ export function deriveStepBlueprint(step: SkillStep, skill: Skill): StepBlueprin
     }
     if (stepNum === 3) {
       return {
-        domainTag: "Gluten · Windowpane test",
-        focusObjective: "Confirm optimal gluten alignment using the translucent windowpane membrane test.",
+        domainTag: "Shaping · Boule tension & cold proof",
+        focusObjective: "Pre-shape and stitch a taut outer skin before cold-fermenting in a rice-floured banneton.",
         checkpoints: [
           {
             id: "chk-b3-1",
-            label: "Relaxed Sample",
-            detail: "Pinch a small, golf-ball-sized portion of dough gently from the edge.",
+            label: "Bench Knife Cupping",
+            detail: "Drag the rested dough across an un-floured counter to tighten its outer skin without tearing.",
           },
           {
             id: "chk-b3-2",
-            label: "Two-Handed Stretch",
-            detail: "Rotate and stretch the dough outward slowly between your thumbs and index fingers.",
+            label: "Banneton Stitching",
+            detail: "Transfer seam-side up into a rice-floured banneton and stitch the seam closed across the top.",
           },
           {
             id: "chk-b3-3",
-            label: "Light Transmission",
-            detail: "Membrane stretches thin enough to see light or newspaper print through without tearing.",
+            label: "Overnight Cold Retard",
+            detail: "Cover and refrigerate 12–16 hours to deepen flavor and firm up the skin for clean scoring.",
           },
         ],
-        doneWhen: "Dough forms a thin, translucent membrane that holds for 5 seconds without tearing.",
-        proTip: "If it tears right away, gluten needs another 20 minutes of rest and one more fold cycle.",
+        doneWhen: "Shaped boule holds a taut, springy dome in the banneton before chilling overnight.",
+        proTip: "Use rice flour (not wheat flour) to dust the banneton—it never forms sticky gluten paste.",
       };
     }
     return {
-      domainTag: "Shaping · Boule tension",
-      focusObjective: "Pre-shape and tension a taut outer skin for explosive oven spring and open crumb.",
+      domainTag: "Baking · Scoring & Dutch oven steam",
+      focusObjective: "Score chilled dough at a shallow angle and trap steam for strong oven spring and crisp crust.",
       checkpoints: [
         {
           id: "chk-b4-1",
-          label: "Bench Knife Cupping",
-          detail: "Use bench knife and cupped hand to drag dough across un-floured counter, building skin tension.",
+          label: "Full Dutch Oven Preheat",
+          detail: "Preheat oven and lidded Dutch oven thoroughly at 240–250°C for at least 45 minutes.",
         },
         {
           id: "chk-b4-2",
-          label: "Seam Sealing",
-          detail: "Transfer into floured banneton basket with seam facing up, pinching bottom together.",
+          label: "Shallow 30° Razor Score",
+          detail: "Slash cold dough confidently at a 30° angle about 1/2 inch deep to create a lifting flap.",
         },
         {
           id: "chk-b4-3",
-          label: "Razor Score & Steam",
-          detail: "Score 1/4 inch deep at 30° angle and bake in preheated Dutch oven with steam.",
+          label: "Covered Steam, Then Uncovered Color",
+          detail: "Bake covered 20 minutes to trap steam, then uncover 20–25 minutes until deeply mahogany.",
         },
       ],
-      doneWhen: "Loaf achieves a prominent ear, blistered crispy crust, and hollow sound when tapped on the base.",
-      proTip: "Chilling shaped dough in the fridge overnight makes scoring crisp and ensures maximum oven spring.",
+      doneWhen: "Loaf opens with a crisp ear, blistered crust, and sounds hollow when tapped on the base.",
+      proTip: "Let the loaf cool at least 1 hour on a rack before slicing so the interior crumb finishes setting.",
     };
   }
 

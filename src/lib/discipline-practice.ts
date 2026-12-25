@@ -286,6 +286,41 @@ export function getDisciplinePracticeProfile(
     .join(" ")
     .toLowerCase();
 
+  const isTyping =
+    /\b(typing|touch type|touch-typing|keyboard|wpm|home row|keystroke)\b/.test(
+      textToScan
+    );
+
+  if (isTyping) {
+    return {
+      disciplineCategory: "typing",
+      coachButtonLabel: "Ask Typing Coach",
+      coachTitle: "Technique Coach — Home Row Cadence & Speed Diagnostic",
+      coachInputPlaceholder: "Ask about home row bumps, ring/pinky reach, or typing rhythm...",
+      coachDiagnosingLabel: "Analyzing keystroke mechanics & cadence...",
+      coachSecondCardLabel: "Home Row Tactile Anchor:",
+      coachSuggestions: generateCourseCoachSuggestions("typing", skill, step),
+      mnemonicAnchorLabel: "Tactile Key Anchor:",
+    };
+  }
+
+  const isPuzzle = /\b(rubik|cube|puzzle|cfop|f2l|oll|pll|fingertrick|chess|sudoku)\b/.test(
+    textToScan
+  );
+
+  if (isPuzzle) {
+    return {
+      disciplineCategory: "puzzle",
+      coachButtonLabel: "Ask Speedcube Coach",
+      coachTitle: "Speedcube Coach — Fingertrick & Algorithm Diagnostic",
+      coachInputPlaceholder: "Ask about fingertrick execution, algorithm notation, or cube regrips...",
+      coachDiagnosingLabel: "Analyzing fingertrick ergonomics...",
+      coachSecondCardLabel: "Fingertrick Trigger Anchor:",
+      coachSuggestions: generateCourseCoachSuggestions("puzzle", skill, step),
+      mnemonicAnchorLabel: "Spatial Fingertrick Anchor:",
+    };
+  }
+
   const isCoding =
     skill.category_id === "44444444-4444-4444-4444-444444444444" ||
     skill.category_id === "cat-tech" ||
@@ -303,24 +338,6 @@ export function getDisciplinePracticeProfile(
       coachSecondCardLabel: "Core Mental Model & Pattern:",
       coachSuggestions: generateCourseCoachSuggestions("coding", skill, step),
       mnemonicAnchorLabel: "Mental Model / Syntax Rule:",
-    };
-  }
-
-  const isTyping =
-    /\b(typing|touch type|touch-typing|keyboard|wpm|home row|keystroke)\b/.test(
-      textToScan
-    );
-
-  if (isTyping) {
-    return {
-      disciplineCategory: "typing",
-      coachButtonLabel: "Ask Typing Coach",
-      coachTitle: "Technique Coach — Home Row Cadence & Speed Diagnostic",
-      coachInputPlaceholder: "Ask about home row bumps, ring/pinky reach, or typing rhythm...",
-      coachDiagnosingLabel: "Analyzing keystroke mechanics & cadence...",
-      coachSecondCardLabel: "Home Row Tactile Anchor:",
-      coachSuggestions: generateCourseCoachSuggestions("typing", skill, step),
-      mnemonicAnchorLabel: "Tactile Key Anchor:",
     };
   }
 
@@ -392,23 +409,6 @@ export function getDisciplinePracticeProfile(
       coachSecondCardLabel: "Dough Feel & Surface Tension:",
       coachSuggestions: generateCourseCoachSuggestions("culinary_general", skill, step),
       mnemonicAnchorLabel: "Texture & Tension Anchor:",
-    };
-  }
-
-  const isPuzzle = /\b(rubik|cube|puzzle|cfop|f2l|oll|pll|fingertrick|chess|sudoku)\b/.test(
-    textToScan
-  );
-
-  if (isPuzzle) {
-    return {
-      disciplineCategory: "puzzle",
-      coachButtonLabel: "Ask Speedcube Coach",
-      coachTitle: "Speedcube Coach — Fingertrick & Algorithm Diagnostic",
-      coachInputPlaceholder: "Ask about fingertrick execution, algorithm notation, or cube regrips...",
-      coachDiagnosingLabel: "Analyzing fingertrick ergonomics...",
-      coachSecondCardLabel: "Fingertrick Trigger Anchor:",
-      coachSuggestions: generateCourseCoachSuggestions("puzzle", skill, step),
-      mnemonicAnchorLabel: "Spatial Fingertrick Anchor:",
     };
   }
 

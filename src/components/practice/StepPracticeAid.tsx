@@ -25,7 +25,7 @@ export function StepPracticeAid({
   const category = getCategoryStyle(skill);
   const slug = `${skill.slug || ""} ${skill.title || ""} ${step.title || ""}`.toLowerCase();
 
-  if (slug.includes("cyrillic") || slug.includes("language") || slug.includes("alphabet") || slug.includes("script")) {
+  if (/\b(cyrillic|russian)\b/.test(slug)) {
     return <PhoneticSoundboard onSpeak={onSpeak} accentClass={category.text} />;
   }
 

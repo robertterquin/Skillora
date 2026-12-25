@@ -3,6 +3,7 @@
 import React from "react";
 import { motion } from "motion/react";
 import { Skill } from "@/types/database";
+import { isCatalogSkill } from "@/lib/catalog-data";
 import { getCategoryStyle, getSkillProgress } from "@/lib/skill-progress";
 import { cn } from "@/lib/cn";
 import { AppIcon } from "../ui/AppIcon";
@@ -63,7 +64,7 @@ function RemoveControl({
 
 function Meta({ skill }: { skill: Skill }) {
   const category = getCategoryStyle(skill);
-  const isCustomAi = skill.id.startsWith("ai-skill-");
+  const isCustom = !isCatalogSkill(skill.id);
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
       <span className={cn("inline-flex items-center gap-1.5 font-semibold", category.text)}>
@@ -72,7 +73,7 @@ function Meta({ skill }: { skill: Skill }) {
       </span>
       <span aria-hidden="true">·</span>
       <span>{skill.estimated_hours}h</span>
-      {isCustomAi && <Badge>AI</Badge>}
+      {isCustom && <Badge>Custom</Badge>}
     </div>
   );
 }

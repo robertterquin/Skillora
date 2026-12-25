@@ -130,6 +130,15 @@ export function StepActionBlueprint({
         </p>
       </div>
 
+      {blueprint.proTip && (
+        <p className="mt-2.5 flex items-start gap-1.5 text-xs text-ink-muted leading-relaxed">
+          <AppIcon name="lightbulb-minimalistic-linear" className="w-3.5 h-3.5 mt-0.5 shrink-0 text-ink-subtle" />
+          <span>
+            <strong className="font-semibold text-ink-secondary">Tip:</strong> {blueprint.proTip}
+          </span>
+        </p>
+      )}
+
       {videoResource && onOpenVideo && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <Button
