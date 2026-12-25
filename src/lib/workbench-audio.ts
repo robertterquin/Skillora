@@ -17,15 +17,25 @@ function getAudioContext(): AudioContext | null {
   return audioCtx;
 }
 
+export const SOUND_CHANGE_EVENT = "skillora:sound-change";
+
 export function isSoundEnabled(): boolean {
   if (typeof window === "undefined") return true;
-  const saved = localStorage.getItem("skillora_sound_enabled");
-  return saved === null ? true : saved === "true";
+  try {
+    const saved = localStorage.getItem("skillora_sound_enabled");
+    return saved === null ? true : saved === "true";
+  } catch {
+    return true;
+  }
 }
 
 export function setSoundEnabled(enabled: boolean) {
   if (typeof window === "undefined") return;
-  localStorage.setItem("skillora_sound_enabled", String(enabled));
+  try {
+    localStorage.setItem("skillora_sound_enabled", String(enabled));
+  } catch {
+  }
+  window.dispatchEvent(new CustomEvent(SOUND_CHANGE_EVENT, { detail: enabled }));
 }
 
 export function playMechanicalClick() {

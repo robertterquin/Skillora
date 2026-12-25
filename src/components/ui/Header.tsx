@@ -8,7 +8,7 @@ import { motion } from "motion/react";
 
 import { cn } from "@/lib/cn";
 import { useAuth } from "@/hooks/useAuth";
-import { isSoundEnabled, setSoundEnabled, playMechanicalClick } from "@/lib/workbench-audio";
+import { isSoundEnabled, setSoundEnabled, playMechanicalClick, SOUND_CHANGE_EVENT } from "@/lib/workbench-audio";
 import { useTheme } from "@/hooks/useTheme";
 import type { ThemePreference } from "@/lib/theme";
 import { AppIcon } from "./AppIcon";
@@ -68,6 +68,13 @@ function HeaderContent({ activePath }: HeaderProps = {}) {
 
   useEffect(() => {
     setSoundOn(isSoundEnabled());
+    const syncSound = () => setSoundOn(isSoundEnabled());
+    window.addEventListener(SOUND_CHANGE_EVENT, syncSound);
+    window.addEventListener("storage", syncSound);
+    return () => {
+      window.removeEventListener(SOUND_CHANGE_EVENT, syncSound);
+      window.removeEventListener("storage", syncSound);
+    };
   }, []);
 
   useEffect(() => {

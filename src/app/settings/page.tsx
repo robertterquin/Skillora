@@ -3,11 +3,14 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AppIcon, Button, buttonClasses, Input, useToast } from "@/components";
+import { AppIcon, Button, buttonClasses, Input, SegmentedControl, useToast } from "@/components";
 import { Switch } from "@/components/ui/Switch";
 import { useAuth } from "@/hooks/useAuth";
+import { useTheme } from "@/hooks/useTheme";
+import type { ThemePreference } from "@/lib/theme";
 import { getSupabase } from "@/lib/supabase";
 import { authedFetch } from "@/lib/authed-fetch";
+import { isSoundEnabled, playMechanicalClick, setSoundEnabled, SOUND_CHANGE_EVENT } from "@/lib/workbench-audio";
 import { cn } from "@/lib/cn";
 
 const EMAIL_REMINDERS_ON = process.env.NEXT_PUBLIC_EMAIL_REMINDERS === "on";
@@ -59,8 +62,8 @@ function Row({
 }) {
   return (
     <div className="py-5 first:pt-0 last:pb-0">
-      <div className="flex items-start justify-between gap-6">
-        <div>
+      <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-4 sm:gap-6">
+        <div className="min-w-0">
           <h3 id={`${id}-label`} className="text-base font-semibold text-ink">
             {title}
           </h3>
@@ -154,6 +157,76 @@ function DeleteAccount({ email }: { email: string }) {
   );
 }
 
+function AppearanceAndSoundSection() {
+  const { preference, setTheme } = useTheme();
+  const [soundOn, setSoundOn] = useState(true);
+
+  useEffect(() => {
+    setSoundOn(isSoundEnabled());
+    const sync = () => setSoundOn(isSoundEnabled());
+    window.addEventListener(SOUND_CHANGE_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(SOUND_CHANGE_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  const toggleSound = (next: boolean) => {
+    setSoundOn(next);
+    setSoundEnabled(next);
+    if (next) playMechanicalClick();
+  };
+
+  return (
+    <section
+      aria-labelledby="appearance-heading"
+      className="mt-8 p-6 sm:p-7 rounded-2xl bg-white border border-surface-border"
+    >
+      <h2 id="appearance-heading" className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-5">
+        Display &amp; sound
+      </h2>
+      <div className="divide-y divide-surface-border">
+        <Row
+          id="theme"
+          title="Theme"
+          description="Follow your device setting or pick light or dark mode."
+          control={
+            <SegmentedControl<ThemePreference>
+              label="Theme preference"
+              layoutId="settingsThemeToggle"
+              size="sm"
+              value={preference}
+              onChange={(next) => {
+                playMechanicalClick();
+                setTheme(next);
+              }}
+              options={[
+                { value: "system", label: "System", icon: "monitor-linear" },
+                { value: "light", label: "Light", icon: "sun-linear" },
+                { value: "dark", label: "Dark", icon: "moon-linear" },
+              ]}
+            />
+          }
+        />
+        <Row
+          id="sound"
+          title="Interface sounds"
+          description="Subtle tactile clicks, chimes, and metronome cues while practising."
+          control={
+            <Switch
+              checked={soundOn}
+              onChange={toggleSound}
+              labelledBy="sound-label"
+              describedBy="sound-desc"
+            />
+          }
+        />
+      </div>
+    </section>
+  );
+}
+
 export default function SettingsPage() {
   const { user, isLoading } = useAuth();
   const toast = useToast();
@@ -162,7 +235,11 @@ export default function SettingsPage() {
   const [hasSavedPrefs, setHasSavedPrefs] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const timeZone = browserTimeZone();
+  const [timeZone, setTimeZone] = useState("");
+
+  useEffect(() => {
+    setTimeZone(browserTimeZone());
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -211,7 +288,7 @@ export default function SettingsPage() {
     const { error } = await getSupabase()
       .from("reminder_preferences")
       .upsert(
-        { user_id: user.id, ...prefs, timezone: timeZone, updated_at: new Date().toISOString() },
+        { user_id: user.id, ...prefs, timezone: timeZone || browserTimeZone(), updated_at: new Date().toISOString() },
         { onConflict: "user_id" }
       );
     setSaving(false);
@@ -228,10 +305,12 @@ export default function SettingsPage() {
       <main id="main" className="max-w-2xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
         <h1 className="font-display font-bold text-3xl sm:text-4xl tracking-tight">Settings</h1>
 
+        <AppearanceAndSoundSection />
+
         {isLoading ? (
-          <div className="mt-8 h-48 rounded-2xl bg-surface-muted animate-pulse" aria-hidden="true" />
+          <div className="mt-6 h-48 rounded-2xl bg-surface-muted animate-pulse" aria-hidden="true" />
         ) : !user ? (
-          <section className="mt-8 p-6 rounded-2xl bg-white border border-surface-border">
+          <section className="mt-6 p-6 rounded-2xl bg-white border border-surface-border">
             <h2 className="text-lg font-semibold">Settings need an account</h2>
             <p className="mt-1 text-[15px] text-ink-muted">
               {EMAIL_REMINDERS_ON
@@ -245,7 +324,7 @@ export default function SettingsPage() {
         ) : (
           <>
             {showEmail && (
-              <section aria-labelledby="email-heading" className="mt-8 p-6 sm:p-7 rounded-2xl bg-white border border-surface-border">
+              <section aria-labelledby="email-heading" className="mt-6 p-6 sm:p-7 rounded-2xl bg-white border border-surface-border">
                 <h2 id="email-heading" className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-5">
                   Email · {user.email}
                 </h2>
@@ -335,7 +414,7 @@ export default function SettingsPage() {
 
             <section
               aria-labelledby="install-heading"
-              className={cn("p-6 sm:p-7 rounded-2xl bg-white border border-surface-border", showEmail ? "mt-6" : "mt-8")}
+              className="mt-6 p-6 sm:p-7 rounded-2xl bg-white border border-surface-border"
             >
               <h2 id="install-heading" className="text-base font-semibold text-ink flex items-center gap-2">
                 <AppIcon name="layout-grid-linear" className="w-4 h-4 text-ink-muted" />
