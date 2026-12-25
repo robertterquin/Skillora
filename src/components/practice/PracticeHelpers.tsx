@@ -10,8 +10,6 @@ import { AppIcon } from "../ui/AppIcon";
 import { IconButton } from "../ui/IconButton";
 import { buttonClasses } from "../ui/Button";
 
-type PracticeProfile = ReturnType<typeof getDisciplinePracticeProfile>;
-
 interface CoachAdvice {
   diagnosis: string;
   muscleMemoryCue: string;
@@ -22,34 +20,6 @@ interface Mnemonic {
   visualMnemonic: string;
   physicalAnchor: string;
   ruleOfThumb: string;
-}
-
-function fallbackAdvice(profile: PracticeProfile): CoachAdvice {
-  return profile.disciplineCategory === "coding"
-    ? {
-        diagnosis: "Double-check your syntax indentation, variable scopes, and argument data types.",
-        muscleMemoryCue: "Write the function contract first: verify expected inputs vs output before implementing.",
-        actionableDrill: "Write 3 test print() statements with edge cases (empty input, zero, negative value).",
-      }
-    : {
-        diagnosis: "Focus on relaxing physical tension in the wrist and shoulders.",
-        muscleMemoryCue: "Feel the feather-light anchor of your fingers before actuation.",
-        actionableDrill: "Repeat the motion at 50% speed for 2 minutes with eyes closed.",
-      };
-}
-
-function fallbackMnemonic(profile: PracticeProfile): Mnemonic {
-  return profile.disciplineCategory === "coding"
-    ? {
-        visualMnemonic: "Think of this function as a postal conveyor belt: inputs get unpacked, stamped, and dispatched.",
-        physicalAnchor: "Inputs on the left, pure transformation in the middle, return value on the right.",
-        ruleOfThumb: "Pure inputs in, predictable output out.",
-      }
-    : {
-        visualMnemonic: "Imagine the shape as a physical key sliding smoothly into a lock.",
-        physicalAnchor: "Feel the pressure anchor at the tip of your thumb.",
-        ruleOfThumb: "Slow is smooth, smooth is fast.",
-      };
 }
 
 function HelperPanel({
@@ -86,6 +56,18 @@ function Loading({ label }: { label: string }) {
   );
 }
 
+function ErrorNotice({ message }: { message: string }) {
+  return (
+    <p
+      role="alert"
+      className="flex items-start gap-2 p-3 rounded-xl bg-danger-light border border-danger-border text-sm text-danger-strong"
+    >
+      <AppIcon name="danger-circle-linear" className="w-4 h-4 mt-0.5 shrink-0" />
+      <span>{message}</span>
+    </p>
+  );
+}
+
 function AdviceItem({ label, text }: { label: string; text: string }) {
   return (
     <div>
@@ -109,15 +91,18 @@ export function PracticeHelpers({ skill, step, learnerNote }: PracticeHelpersPro
   const [question, setQuestion] = useState("");
   const [coachLoading, setCoachLoading] = useState(false);
   const [advice, setAdvice] = useState<CoachAdvice | null>(null);
+  const [coachError, setCoachError] = useState<string | null>(null);
 
   const [mnemonicOpen, setMnemonicOpen] = useState(false);
   const [mnemonicLoading, setMnemonicLoading] = useState(false);
   const [mnemonic, setMnemonic] = useState<Mnemonic | null>(null);
+  const [mnemonicError, setMnemonicError] = useState<string | null>(null);
 
   const askCoach = async (preset?: string) => {
     const q = preset || question;
     if (!q.trim()) return;
     setCoachLoading(true);
+    setCoachError(null);
     setCoachOpen(true);
     try {
       setAdvice(
@@ -130,8 +115,8 @@ export function PracticeHelpers({ skill, step, learnerNote }: PracticeHelpersPro
         })
       );
     } catch (e: unknown) {
-      console.error(e);
-      setAdvice(fallbackAdvice(profile));
+      setAdvice(null);
+      setCoachError(e instanceof Error ? e.message : "Couldn't reach the coach right now. Please try again.");
     } finally {
       setCoachLoading(false);
     }
@@ -139,6 +124,7 @@ export function PracticeHelpers({ skill, step, learnerNote }: PracticeHelpersPro
 
   const generateMnemonic = async () => {
     setMnemonicLoading(true);
+    setMnemonicError(null);
     setMnemonicOpen(true);
     try {
       setMnemonic(
@@ -148,9 +134,9 @@ export function PracticeHelpers({ skill, step, learnerNote }: PracticeHelpersPro
           stepInstructions: step.instructions,
         })
       );
-    } catch (e) {
-      console.error(e);
-      setMnemonic(fallbackMnemonic(profile));
+    } catch (e: unknown) {
+      setMnemonic(null);
+      setMnemonicError(e instanceof Error ? e.message : "Couldn't write a memory aid right now. Please try again.");
     } finally {
       setMnemonicLoading(false);
     }
@@ -221,6 +207,7 @@ export function PracticeHelpers({ skill, step, learnerNote }: PracticeHelpersPro
           </form>
 
           {coachLoading && <Loading label={profile.coachDiagnosingLabel} />}
+          {coachError && !coachLoading && <ErrorNotice message={coachError} />}
 
           {advice && !coachLoading && (
             <div className="space-y-2.5 p-3.5 rounded-xl bg-canvas border border-surface-border">
@@ -236,6 +223,8 @@ export function PracticeHelpers({ skill, step, learnerNote }: PracticeHelpersPro
         <HelperPanel icon="lightbulb-linear" title="Memory aid" onClose={() => setMnemonicOpen(false)}>
           {mnemonicLoading ? (
             <Loading label="Writing a memory aid…" />
+          ) : mnemonicError ? (
+            <ErrorNotice message={mnemonicError} />
           ) : mnemonic ? (
             <div className="space-y-2.5 p-3.5 rounded-xl bg-canvas border border-surface-border">
               <AdviceItem label="Mental model" text={mnemonic.visualMnemonic} />

@@ -127,8 +127,22 @@ export const FEMALE_VOICE_BLACKLIST = [
   "girl",
 ];
 
+const MAX_TTS_CACHE_ENTRIES = 60;
 const ttsAudioUrlCache = new Map<string, string>();
 let activeAudioElement: HTMLAudioElement | null = null;
+let activeAbortController: AbortController | null = null;
+let playbackGeneration = 0;
+
+function cacheTtsUrl(key: string, url: string) {
+  if (ttsAudioUrlCache.size >= MAX_TTS_CACHE_ENTRIES) {
+    const oldest = ttsAudioUrlCache.entries().next().value as [string, string] | undefined;
+    if (oldest) {
+      URL.revokeObjectURL(oldest[1]);
+      ttsAudioUrlCache.delete(oldest[0]);
+    }
+  }
+  ttsAudioUrlCache.set(key, url);
+}
 
 export function getUniformMaleVoice(customLang = "en"): SpeechSynthesisVoice | null {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -158,6 +172,11 @@ export function getUniformMaleVoice(customLang = "en"): SpeechSynthesisVoice | n
   );
   if (explicitMale) return explicitMale;
 
+  if (langPrefix !== "en") {
+    const anyTargetLang = voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix));
+    if (anyTargetLang) return anyTargetLang;
+  }
+
   for (const name of UNIFORM_MALE_VOICE_NAMES) {
     const match = voices.find(
       (v) =>
@@ -179,6 +198,11 @@ export function getUniformMaleVoice(customLang = "en"): SpeechSynthesisVoice | n
 }
 
 export function stopUniformVoice(): void {
+  playbackGeneration += 1;
+  if (activeAbortController) {
+    activeAbortController.abort();
+    activeAbortController = null;
+  }
   if (activeAudioElement) {
     activeAudioElement.pause();
     activeAudioElement.currentTime = 0;
@@ -204,10 +228,12 @@ export function speakWithUniformMaleVoice(
   }
 
   stopUniformVoice();
+  const gen = playbackGeneration;
   const cleanText = text.trim();
   const speed = options?.speed ?? 0.95;
 
   const runBrowserFallback = () => {
+    if (gen !== playbackGeneration) return;
     if (!("speechSynthesis" in window)) {
       options?.onEnd?.();
       return;
@@ -215,45 +241,55 @@ export function speakWithUniformMaleVoice(
 
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(cleanText);
-    const maleVoice = getUniformMaleVoice(options?.lang || "en-US");
+    const preferredLang = options?.lang || "en-US";
+    const maleVoice = getUniformMaleVoice(preferredLang);
 
     if (maleVoice) {
       utterance.voice = maleVoice;
       utterance.lang = maleVoice.lang;
     } else {
-      utterance.lang = "en-US";
+      utterance.lang = preferredLang;
     }
 
     utterance.rate = 0.9;
     utterance.pitch = 0.72;
-    utterance.onstart = () => options?.onStart?.();
-    utterance.onend = () => options?.onEnd?.();
-    utterance.onerror = () => options?.onEnd?.();
+    utterance.onstart = () => {
+      if (gen === playbackGeneration) options?.onStart?.();
+    };
+    utterance.onend = () => {
+      if (gen === playbackGeneration) options?.onEnd?.();
+    };
+    utterance.onerror = () => {
+      if (gen === playbackGeneration) options?.onEnd?.();
+    };
     window.speechSynthesis.speak(utterance);
   };
 
   const play = (audioUrl: string) => {
+    if (gen !== playbackGeneration) return;
     const audio = new Audio(audioUrl);
     activeAudioElement = audio;
     options?.onStart?.();
 
-    audio.onplay = () => options?.onStart?.();
+    audio.onplay = () => {
+      if (gen === playbackGeneration) options?.onStart?.();
+    };
     audio.onended = () => {
       if (activeAudioElement === audio) activeAudioElement = null;
-      options?.onEnd?.();
+      if (gen === playbackGeneration) options?.onEnd?.();
     };
     audio.onpause = () => {
       if (activeAudioElement === audio) activeAudioElement = null;
-      options?.onEnd?.();
+      if (gen === playbackGeneration) options?.onEnd?.();
     };
     audio.onerror = () => {
       if (activeAudioElement === audio) activeAudioElement = null;
-      runBrowserFallback();
+      if (gen === playbackGeneration) runBrowserFallback();
     };
 
     audio.play().catch(() => {
       if (activeAudioElement === audio) activeAudioElement = null;
-      runBrowserFallback();
+      if (gen === playbackGeneration) runBrowserFallback();
     });
   };
 
@@ -264,13 +300,24 @@ export function speakWithUniformMaleVoice(
     return;
   }
 
-  authedFetch(`/api/ai/tts?text=${encodeURIComponent(cleanText)}&voice=onyx&speed=${speed}`)
+  const controller = new AbortController();
+  activeAbortController = controller;
+
+  authedFetch(`/api/ai/tts?text=${encodeURIComponent(cleanText)}&voice=onyx&speed=${speed}`, {
+    signal: controller.signal,
+  })
     .then(async (res) => {
       if (!res.ok) throw new Error(`TTS ${res.status}`);
       const url = URL.createObjectURL(await res.blob());
-      ttsAudioUrlCache.set(cacheKey, url);
-      play(url);
+      cacheTtsUrl(cacheKey, url);
+      if (gen === playbackGeneration) play(url);
     })
-    .catch(() => runBrowserFallback());
+    .catch((err) => {
+      if (err?.name === "AbortError" || gen !== playbackGeneration) return;
+      runBrowserFallback();
+    })
+    .finally(() => {
+      if (activeAbortController === controller) activeAbortController = null;
+    });
 }
 

@@ -125,6 +125,7 @@ export function useOwlChat(options: UseOwlChatOptions = {}) {
   const activeConsultationIdRef = useRef<string>("");
   const consultationsRef = useRef<OwlConsultation[]>([]);
   const recognitionRef = useRef<any>(null);
+  const sendMessageRef = useRef<(customPrompt?: string, forceMode?: "curriculum") => Promise<void>>(async () => {});
 
   useEffect(() => {
     activeConsultationIdRef.current = activeConsultationId;
@@ -248,6 +249,13 @@ export function useOwlChat(options: UseOwlChatOptions = {}) {
   useEffect(() => {
     return () => {
       stopUniformVoice();
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.abort();
+        } catch {
+        }
+        recognitionRef.current = null;
+      }
     };
   }, []);
 
@@ -261,8 +269,12 @@ export function useOwlChat(options: UseOwlChatOptions = {}) {
 
     if ("speechSynthesis" in window) {
       window.speechSynthesis.getVoices();
-      window.speechSynthesis.onvoiceschanged = () => {
+      const handleVoicesChanged = () => {
         window.speechSynthesis.getVoices();
+      };
+      window.speechSynthesis.addEventListener?.("voiceschanged", handleVoicesChanged);
+      return () => {
+        window.speechSynthesis.removeEventListener?.("voiceschanged", handleVoicesChanged);
       };
     }
   }, []);
@@ -507,7 +519,7 @@ export function useOwlChat(options: UseOwlChatOptions = {}) {
         const transcript = event.results?.[0]?.[0]?.transcript;
         if (transcript) {
           setInputText(transcript);
-          sendMessage(transcript);
+          sendMessageRef.current(transcript);
         }
       };
 
@@ -645,6 +657,10 @@ export function useOwlChat(options: UseOwlChatOptions = {}) {
       persistConsultationUpdate,
     ]
   );
+
+  useEffect(() => {
+    sendMessageRef.current = sendMessage;
+  }, [sendMessage]);
 
   const buildCurriculum = useCallback(
     async (suggestion: OwlSuggestion | string) => {

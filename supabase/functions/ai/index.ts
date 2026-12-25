@@ -714,40 +714,53 @@ async function handleGradeVoice(req: Request, body?: Record<string, any>): Promi
   const openai = getOpenAI();
   let audioFile: File | null = null;
   let expectedText = "";
-  let language = "ru";
+  let rawLanguage = "";
 
   const contentType = req.headers.get("content-type") || "";
   if (contentType.includes("multipart/form-data")) {
     const formData = await req.formData();
     audioFile = formData.get("audio") as File | null;
-    expectedText = (formData.get("expectedText") as string) || "";
-    language = (formData.get("language") as string) || "ru";
+    expectedText = ((formData.get("expectedText") as string) || "").trim().slice(0, 500);
+    rawLanguage = ((formData.get("language") as string) || "").trim().toLowerCase();
   } else if (body) {
-    expectedText = body.expectedText || "";
-    language = body.language || "ru";
+    expectedText = String(body.expectedText || "").trim().slice(0, 500);
+    rawLanguage = String(body.language || "").trim().toLowerCase();
   }
 
-  let transcribedText = expectedText;
-  if (audioFile) {
-    try {
-      const transcription = await openai.audio.transcriptions.create({
-        file: audioFile,
-        model: "whisper-1",
-        language: language === "ru" ? "ru" : undefined,
-      });
-      transcribedText = transcription.text.trim();
-    } catch {
-      transcribedText = expectedText;
-    }
+  if (!audioFile || audioFile.size === 0) {
+    return errorResponse("Please record your voice first.", 400);
+  }
+  if (audioFile.size > 10 * 1024 * 1024) {
+    return errorResponse("Audio clip is too large (max 10 MB).", 413);
+  }
+  if (!expectedText) {
+    return errorResponse("Target phrase is required.", 400);
+  }
+
+  const language = /^[a-z]{2}$/i.test(rawLanguage) ? rawLanguage : undefined;
+  let transcribedText = "";
+  try {
+    const transcription = await openai.audio.transcriptions.create({
+      file: audioFile,
+      model: "whisper-1",
+      language,
+    });
+    transcribedText = transcription.text.trim();
+  } catch {
+    return errorResponse("Couldn't transcribe that recording. Try speaking clearly in a quieter spot.", 422);
+  }
+
+  if (!transcribedText) {
+    return errorResponse("No speech detected in the recording. Please try saying it again.", 422);
   }
 
   const gradingPrompt = `Expected: "${expectedText}" Spoken: "${transcribedText}".
-Evaluate pronunciation. Output JSON:
+Evaluate pronunciation honestly based on what was heard. Output JSON:
 {
-  "transcribedText": "${transcribedText}",
-  "matchScore": 92,
+  "transcribedText": ${JSON.stringify(transcribedText)},
+  "matchScore": 0-100 integer,
   "verdict": "Mastered" | "Near Native" | "Practicing",
-  "feedback": "1 sentence congratulating or pointing out what was heard.",
+  "feedback": "1 sentence pointing out what was heard and how close it was.",
   "phoneticTip": "1 practical mouth/tongue/vowel placement tip."
 }`;
 
@@ -762,13 +775,7 @@ Evaluate pronunciation. Output JSON:
 
   const content = completion.choices[0]?.message?.content;
   if (!content) {
-    return jsonResponse({
-      transcribedText,
-      matchScore: 90,
-      verdict: "Near Native",
-      feedback: "Sounded clear and recognizable!",
-      phoneticTip: "Keep practicing the vowel length.",
-    });
+    return errorResponse("Couldn't grade pronunciation. Please try again.", 500);
   }
   return jsonResponse(JSON.parse(content));
 }
