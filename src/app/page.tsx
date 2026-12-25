@@ -8,7 +8,7 @@ import { HeroFanDeck, SkillSyllabusModal, AppIcon, buttonClasses } from "@/compo
 import { ProductPreview } from "@/components/landing";
 import { INITIAL_SKILLS, onlyCatalogSkills } from "@/lib/catalog-data";
 import { Skill } from "@/types/database";
-import { createClient } from "@/lib/supabase";
+import { getSupabase } from "@/lib/supabase";
 import { fetchLiveSkills } from "@/services/skillsService";
 
 const PRINCIPLES = [
@@ -37,7 +37,7 @@ export default function LandingPage() {
   const [skills, setSkills] = useState<Skill[]>(INITIAL_SKILLS);
 
   useEffect(() => {
-    fetchLiveSkills(createClient()).then((data) => {
+    fetchLiveSkills(getSupabase()).then((data) => {
       const catalog = onlyCatalogSkills(data || []);
       if (catalog.length > 0) setSkills(catalog);
     });

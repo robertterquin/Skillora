@@ -85,7 +85,11 @@ function Studio() {
   const progressPhotos = useProgressPhotos(userId);
   const { refreshers, markDone: markRefresherDone } = useRefreshers(userId, authReady, practice.practiceDates);
   const [refresherLater, setRefresherLater] = useState<string | null>(null);
-  useEffect(() => setRefresherLater(readString(STORAGE_KEYS.refresherLater)), []);
+  const [todayKey, setTodayKey] = useState("");
+  useEffect(() => {
+    setRefresherLater(readString(STORAGE_KEYS.refresherLater));
+    setTodayKey(new Date().toLocaleDateString("en-CA"));
+  }, []);
 
   const [view, setView] = useState<StudioView>("ledger");
   const [categoryId, setCategoryId] = useState("cat-all");
@@ -133,12 +137,13 @@ function Studio() {
 
   const starterSkills = useMemo(() => onlyCatalogSkills(allSkills), [allSkills]);
 
-  const todayKey = new Date().toLocaleDateString("en-CA");
   const refresher = useMemo(
     () =>
-      getDueRefreshers(studioSkills, completedStepIds, completedAt, refreshers, getNote).find(
-        (r) => refresherLater !== `${r.skill.id}:${todayKey}`
-      ),
+      todayKey
+        ? getDueRefreshers(studioSkills, completedStepIds, completedAt, refreshers, getNote).find(
+            (r) => refresherLater !== `${r.skill.id}:${todayKey}`
+          )
+        : undefined,
     [studioSkills, completedStepIds, completedAt, refreshers, getNote, refresherLater, todayKey]
   );
   const finishRefresher = (skill: Skill, stage: number) => {

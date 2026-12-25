@@ -148,17 +148,20 @@ export default function SkillLibraryPage() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditing =
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+      if (isEditing) return;
+
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
         e.preventDefault();
         toggleSidebar();
-      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n") {
-        e.preventDefault();
-        startNewConsultation();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [startNewConsultation, toggleSidebar]);
+  }, [toggleSidebar]);
 
   useEffect(() => {
     if (messages.length > 1 || isThinking) {
@@ -225,7 +228,7 @@ export default function SkillLibraryPage() {
               <IconButton
                 icon="pen-new-square-linear"
                 label="New chat"
-                title="New chat (⌘N)"
+                title="New chat"
                 size="sm"
                 variant="ghost"
                 className={isSidebarOpen ? "md:hidden" : undefined}

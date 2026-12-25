@@ -3,13 +3,13 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase";
+import { getSupabase } from "@/lib/supabase";
 import { Button, AppIcon, Field } from "@/components";
 import { AuthMessage, AuthShell, MIN_PASSWORD, PASSWORD_HINT, PasswordInput, passwordProblem } from "@/components/auth";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
-  const [supabase] = useState(() => createClient());
+  const supabase = getSupabase();
 
   const [hasSession, setHasSession] = useState<boolean | null>(null);
   const [password, setPassword] = useState("");
@@ -19,13 +19,33 @@ export default function ResetPasswordPage() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "PASSWORD_RECOVERY" || session) setHasSession(true);
+      if (!active) return;
+      if (event === "PASSWORD_RECOVERY" || session) {
+        if (fallbackTimer) clearTimeout(fallbackTimer);
+        setHasSession(true);
+      }
     });
+
     supabase.auth.getSession().then(({ data }) => {
-      setHasSession((prev) => prev || !!data.session);
+      if (!active) return;
+      if (data.session) {
+        setHasSession(true);
+      } else {
+        fallbackTimer = setTimeout(() => {
+          if (active) setHasSession((prev) => prev ?? false);
+        }, 600);
+      }
     });
-    return () => sub.subscription.unsubscribe();
+
+    return () => {
+      active = false;
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      sub.subscription.unsubscribe();
+    };
   }, [supabase]);
 
   const weak = password.length > 0 && passwordProblem(password) !== null;

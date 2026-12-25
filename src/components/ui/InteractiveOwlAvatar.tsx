@@ -27,6 +27,8 @@ export function InteractiveOwlAvatar({
   const [speakingSquint, setSpeakingSquint] = useState(false);
   const lastMouseTimeRef = useRef(Date.now());
   const idleTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const blinkTimersRef = useRef<NodeJS.Timeout[]>([]);
+  const winkTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
@@ -80,7 +82,15 @@ export function InteractiveOwlAvatar({
   }, [isThinking, isListening]);
 
   useEffect(() => {
-    let timeoutId: NodeJS.Timeout;
+    let cancelled = false;
+    const schedule = (fn: () => void, ms: number) => {
+      const id = setTimeout(() => {
+        blinkTimersRef.current = blinkTimersRef.current.filter((t) => t !== id);
+        if (!cancelled) fn();
+      }, ms);
+      blinkTimersRef.current.push(id);
+      return id;
+    };
 
     const performBlink = () => {
       if (isWinking) return;
@@ -90,15 +100,15 @@ export function InteractiveOwlAvatar({
       setIsBlinkingLeft(true);
       setIsBlinkingRight(true);
 
-      setTimeout(() => {
+      schedule(() => {
         setIsBlinkingLeft(false);
         setIsBlinkingRight(false);
 
         if (isDoubleBlink) {
-          setTimeout(() => {
+          schedule(() => {
             setIsBlinkingLeft(true);
             setIsBlinkingRight(true);
-            setTimeout(() => {
+            schedule(() => {
               setIsBlinkingLeft(false);
               setIsBlinkingRight(false);
             }, 110);
@@ -107,11 +117,15 @@ export function InteractiveOwlAvatar({
       }, 140);
 
       const nextInterval = 3400 + Math.random() * 4200;
-      timeoutId = setTimeout(performBlink, nextInterval);
+      schedule(performBlink, nextInterval);
     };
 
-    timeoutId = setTimeout(performBlink, 2800);
-    return () => clearTimeout(timeoutId);
+    schedule(performBlink, 2800);
+    return () => {
+      cancelled = true;
+      blinkTimersRef.current.forEach(clearTimeout);
+      blinkTimersRef.current = [];
+    };
   }, [isWinking]);
 
   useEffect(() => {
@@ -127,18 +141,36 @@ export function InteractiveOwlAvatar({
     return () => clearInterval(interval);
   }, [isSpeaking]);
 
+  useEffect(() => {
+    return () => {
+      if (winkTimerRef.current) clearTimeout(winkTimerRef.current);
+    };
+  }, []);
+
   const handleClick = useCallback(() => {
     setIsWinking(true);
     setIsBlinkingRight(true);
     setIsBlinkingLeft(false);
 
-    setTimeout(() => {
+    if (winkTimerRef.current) clearTimeout(winkTimerRef.current);
+    winkTimerRef.current = setTimeout(() => {
       setIsBlinkingRight(false);
       setIsWinking(false);
     }, 380);
 
     if (onClick) onClick();
   }, [onClick]);
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (!onClick) return;
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        handleClick();
+      }
+    },
+    [onClick, handleClick]
+  );
 
   const isCompact = size < 80;
   const clipId = useId().replace(/:/g, "");
@@ -170,10 +202,14 @@ export function InteractiveOwlAvatar({
   return (
     <div
       ref={containerRef}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      aria-label={onClick ? "Talk to Archimedes" : undefined}
       onClick={handleClick}
+      onKeyDown={handleKeyDown}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`relative select-none flex items-center justify-center group ${onClick ? "cursor-pointer" : ""}`}
+      className={`relative select-none flex items-center justify-center group rounded-full ${onClick ? "cursor-pointer" : ""}`}
       style={{ width: size, height: size }}
       title={isCompact ? undefined : "Archimedes the Learning Owl — Click to interact"}
     >
@@ -181,7 +217,7 @@ export function InteractiveOwlAvatar({
         <>
           <div className="absolute inset-0 rounded-full bg-brand-500/15 animate-ping duration-1000 scale-125 pointer-events-none" />
           <div className="absolute -inset-3 rounded-full border-2 border-brand-500/40 animate-pulse pointer-events-none" />
-          <div className="absolute -inset-6 rounded-full border border-dashed border-brand-500/25 animate-spin duration-10000 pointer-events-none" />
+          <div className="absolute -inset-6 rounded-full border border-dashed border-brand-500/25 animate-spin [animation-duration:10s] pointer-events-none" />
         </>
       )}
 
@@ -208,13 +244,13 @@ export function InteractiveOwlAvatar({
             : isThinking
             ? `border-brand-400 rotate-[-3deg] ${isCompact ? "" : "shadow-md"}`
             : isWinking
-            ? "scale-98 rotate-[2deg]"
+            ? "scale-95 rotate-[2deg]"
             : "border-surface-border hover:border-brand-500/50 hover:scale-[1.03]"
         }`}
       >
         <svg
           viewBox="0 0 120 120"
-          className="w-full h-full object-contain filter drop-shadow-2xs overflow-visible"
+          className="w-full h-full object-contain filter drop-shadow-sm overflow-visible"
           fill="none"
         >
           <defs>

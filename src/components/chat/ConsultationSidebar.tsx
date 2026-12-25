@@ -129,9 +129,6 @@ export function ConsultationSidebar({
                 />
                 <span>New chat</span>
               </div>
-              <kbd className="hidden md:inline text-xs font-mono px-1.5 py-0.5 rounded bg-surface-muted text-ink-muted border border-surface-border/60">
-                ⌘N
-              </kbd>
             </button>
           </div>
 

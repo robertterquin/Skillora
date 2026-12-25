@@ -3,7 +3,7 @@
 import React, { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Skill } from "@/types/database";
-import { getWeekActivity } from "@/lib/spaced-repetition";
+import { WeekDayActivity } from "@/lib/spaced-repetition";
 import { cn } from "@/lib/cn";
 import { AppIcon } from "../ui/AppIcon";
 import { CurriculumCard } from "../chat/CurriculumCard";
@@ -42,17 +42,15 @@ function StepCopy({ n, title, children }: { n: number; title: string; children: 
   );
 }
 
-function sampleWeek() {
-  const today = new Date();
-  const dates = [0, 1, 3]
-    .map((ago) => {
-      const d = new Date(today);
-      d.setDate(today.getDate() - ago);
-      return d;
-    })
-    .map((d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
-  return getWeekActivity(dates);
-}
+const SAMPLE_WEEK: WeekDayActivity[] = [
+  { date: "sample-mon", label: "M", practiced: true, isToday: false, isFuture: false },
+  { date: "sample-tue", label: "T", practiced: false, isToday: false, isFuture: false },
+  { date: "sample-wed", label: "W", practiced: true, isToday: false, isFuture: false },
+  { date: "sample-thu", label: "T", practiced: true, isToday: true, isFuture: false },
+  { date: "sample-fri", label: "F", practiced: false, isToday: false, isFuture: true },
+  { date: "sample-sat", label: "S", practiced: false, isToday: false, isFuture: true },
+  { date: "sample-sun", label: "S", practiced: false, isToday: false, isFuture: true },
+];
 
 interface ProductPreviewProps {
   draftSkill: Skill;
@@ -65,7 +63,6 @@ export function ProductPreview({ draftSkill, draftPrompt, pathSkill }: ProductPr
   const toSignup = () => router.push("/signup");
   const steps = pathSkill.steps || [];
   const sampleDone = useMemo(() => steps.slice(0, 1).map((s) => s.id), [steps]);
-  const week = useMemo(sampleWeek, []);
 
   return (
     <div className="space-y-20 sm:space-y-28">
@@ -118,7 +115,7 @@ export function ProductPreview({ draftSkill, draftPrompt, pathSkill }: ProductPr
         <PreviewFrame label="Your Studio" className="max-w-4xl">
           <div className="space-y-4">
             <ContinueCard skill={pathSkill} completedStepIds={sampleDone} onResume={toSignup} onViewSteps={toSignup} />
-            <StatsStrip week={week} stepsDone={sampleDone.length + 5} masteredCount={1} />
+            <StatsStrip week={SAMPLE_WEEK} stepsDone={sampleDone.length + 5} masteredCount={1} />
           </div>
         </PreviewFrame>
       </div>

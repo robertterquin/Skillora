@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase";
+import { getSupabase } from "@/lib/supabase";
 import { cn } from "@/lib/cn";
 import { INTERESTS } from "@/lib/interests";
 import { getCategoryStyleById } from "@/lib/skill-progress";
@@ -14,7 +14,7 @@ import { AuthMessage, AuthShell, MIN_PASSWORD, PASSWORD_HINT, PasswordInput, pas
 
 export default function SignUpPage() {
   const router = useRouter();
-  const supabase = createClient();
+  const supabase = getSupabase();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");

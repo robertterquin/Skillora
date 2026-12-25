@@ -26,8 +26,8 @@ const DECK_BREAKPOINTS = [
 const MAX_ROTATION_DEG = 12;
 const ARC_DROP_PX = 18;
 
-function useDeckSize(): number | null {
-  const [count, setCount] = useState<number | null>(null);
+function useDeckSize(): number {
+  const [count, setCount] = useState<number>(3);
 
   useEffect(() => {
     const update = () => {
@@ -45,7 +45,7 @@ function useDeckSize(): number | null {
 export function HeroFanDeck({ skills, onSelectSkill }: HeroFanDeckProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const deckSize = useDeckSize();
-  const deckSkills = deckSize ? skills.slice(0, deckSize) : [];
+  const deckSkills = skills.slice(0, deckSize);
   const mid = (deckSkills.length - 1) / 2;
 
   return (
