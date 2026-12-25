@@ -109,9 +109,15 @@ function Studio() {
   useEffect(() => {
     if (searchParams.get("open") === "passport") {
       setIsCertificatesOpen(true);
+    }
+  }, [searchParams]);
+
+  const closeCertificates = () => {
+    setIsCertificatesOpen(false);
+    if (searchParams.get("open") === "passport") {
       router.replace("/dashboard", { scroll: false });
     }
-  }, [searchParams, router]);
+  };
 
   const isLoaded = authReady && catalogLoaded && enrollmentsLoaded && progressLoaded;
 
@@ -479,7 +485,7 @@ function Studio() {
           {isCertificatesOpen && (
             <MasteryPassportModal
               isOpen={isCertificatesOpen}
-              onClose={() => setIsCertificatesOpen(false)}
+              onClose={closeCertificates}
               user={user}
               enrolledSkills={studioSkills}
               completedStepIds={completedStepIds}
@@ -487,7 +493,7 @@ function Studio() {
               getShare={userId ? getShare : undefined}
               onToggleShare={(skill, on) => setShared(skill.id, on)}
               onOpenExam={(skill) => {
-                setIsCertificatesOpen(false);
+                closeCertificates();
                 setExamSkill(skill);
               }}
             />

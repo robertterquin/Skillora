@@ -43,13 +43,16 @@ const ACCOUNT_LINKS = [
   { href: "/settings", label: "Settings", icon: "tuning-2-linear" },
 ];
 
-const HIDDEN_ON = ["/signin", "/signup"];
+const HIDDEN_ON = ["/signin", "/signup", "/reset-password"];
 
 const THEME_CYCLE: Record<ThemePreference, { next: ThemePreference; icon: string; label: string }> = {
   system: { next: "light", icon: "monitor-linear", label: "System" },
   light: { next: "dark", icon: "sun-linear", label: "Light" },
   dark: { next: "system", icon: "moon-linear", label: "Dark" },
 };
+
+const PILL_SURFACE_CLASS =
+  "pointer-events-auto flex items-center justify-between gap-2 sm:gap-4 w-full max-w-4xl min-h-[56px] px-3 sm:px-4 py-1.5 bg-surface/95 backdrop-blur-xl border border-surface-border rounded-full shadow-[inset_0_1px_1px_rgba(255,255,255,0.85),0_2px_8px_-1px_rgba(0,0,0,0.04),0_10px_24px_-5px_rgba(0,0,0,0.07)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_20px_-4px_rgba(0,0,0,0.45)] transition-all duration-200 hover:border-accent-vermilion-border";
 
 function HeaderContent({ activePath }: HeaderProps = {}) {
   const router = useRouter();
@@ -142,33 +145,22 @@ function HeaderContent({ activePath }: HeaderProps = {}) {
   const navLinks = currentUser ? SIGNED_IN_LINKS : SIGNED_OUT_LINKS;
 
   return (
-    <header className="sticky top-2 sm:top-3.5 z-40 w-full flex justify-center pointer-events-none px-3 sm:px-6">
-      <div
-        className={cn(
-          "pointer-events-auto flex items-center justify-between gap-2 sm:gap-4",
-          "w-full max-w-4xl min-h-[56px] px-3 sm:px-4 py-1.5",
-          "bg-white/95 dark:bg-[#1E1A17]/95 backdrop-blur-xl",
-          "border border-[#E4DDD3]/90 dark:border-white/10 rounded-full",
-          "shadow-[inset_0_1px_1.5px_rgba(255,255,255,0.95),0_2px_8px_-1px_rgba(0,0,0,0.04),0_10px_24px_-5px_rgba(0,0,0,0.07)]",
-          "transition-all duration-200 hover:border-brand-500/30"
-        )}
-      >
-        {/* Left: Brand Lockup */}
+    <header className="sticky top-2 sm:top-3.5 z-40 w-full flex justify-center pointer-events-none px-3 sm:px-6 print:hidden">
+      <div className={PILL_SURFACE_CLASS}>
         <Link
           href={currentUser ? "/dashboard" : "/"}
           className="flex items-center gap-2.5 px-1.5 py-1 rounded-full group min-w-0 transition-opacity hover:opacity-85"
         >
-          <div className="relative w-8 h-8 sm:w-8.5 sm:h-8.5 flex-shrink-0 flex items-center justify-center rounded-xl bg-[#F7EFE9] dark:bg-brand-500/15 border border-[#EDDFD5] dark:border-brand-500/25 transition-transform group-hover:scale-105 shadow-2xs">
+          <div className="relative w-8 h-8 sm:w-9 sm:h-9 flex-shrink-0 flex items-center justify-center rounded-xl bg-accent-vermilion-light border border-accent-vermilion-border transition-transform group-hover:scale-105 shadow-2xs">
             <Image src="/logo.svg" alt="" width={22} height={22} className="w-5 h-5 object-contain" priority />
           </div>
           <strong className="font-display font-extrabold text-[18px] tracking-tight text-ink">Skillora</strong>
         </Link>
 
-        {/* Center: Segmented Capsule Navigation */}
         {!loadingUser && (
           <nav
             aria-label="Main navigation"
-            className="hidden md:flex items-center gap-1 p-1 bg-[#F5F2EB]/90 dark:bg-surface-muted/70 border border-[#E7E2D6] dark:border-surface-border/60 rounded-full text-sm"
+            className="hidden md:flex items-center gap-1 p-1 bg-surface-subtle/90 border border-surface-border/80 rounded-full text-sm"
           >
             {navLinks.map((link) => {
               const isActive = isRouteActive(link.href);
@@ -180,15 +172,15 @@ function HeaderContent({ activePath }: HeaderProps = {}) {
                   className={cn(
                     "relative inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[13.5px] font-bold transition-colors whitespace-nowrap",
                     isActive
-                      ? "text-brand-700 dark:text-brand-400 font-extrabold"
-                      : "text-ink-muted hover:text-ink hover:bg-white/50 dark:hover:bg-surface/50"
+                      ? "text-accent-vermilion font-extrabold"
+                      : "text-ink-muted hover:text-ink hover:bg-surface/60"
                   )}
                 >
                   {isActive && (
                     <motion.span
                       layoutId="header-active-capsule"
                       transition={{ type: "spring", stiffness: 450, damping: 32 }}
-                      className="absolute inset-0 bg-white dark:bg-surface rounded-full border border-brand-300/80 dark:border-brand-500/40 shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
+                      className="absolute inset-0 bg-surface rounded-full border border-accent-vermilion-border shadow-xs"
                     />
                   )}
                   <span className="relative z-10 flex items-center gap-1.5 sm:gap-2">
@@ -201,7 +193,6 @@ function HeaderContent({ activePath }: HeaderProps = {}) {
           </nav>
         )}
 
-        {/* Right: Actions & User Capsule */}
         <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
           {loadingUser ? (
             <div className="w-8 h-8 rounded-full bg-surface-muted animate-pulse" aria-hidden="true" />
@@ -210,14 +201,12 @@ function HeaderContent({ activePath }: HeaderProps = {}) {
               <button
                 type="button"
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                className="flex items-center gap-2 p-1 pr-3 rounded-full border border-[#E7E2D6] dark:border-surface-border bg-[#F8F6F0] dark:bg-surface hover:bg-white dark:hover:bg-surface-elevated hover:border-brand-400/60 transition cursor-pointer shadow-2xs group"
+                className="flex items-center gap-2 p-1 pr-3 rounded-full border border-surface-border bg-surface-subtle hover:bg-surface hover:border-accent-vermilion-border transition cursor-pointer shadow-2xs group"
                 aria-label="Account menu"
                 aria-haspopup="menu"
                 aria-expanded={isDropdownOpen}
               >
-                <div className="w-[30px] h-[30px] rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center bg-[#F5A524] text-[#7B341E] font-extrabold text-xs shadow-2xs">
-                  <UserAvatar seed={userSeed} name={displayName} size={30} className="w-full h-full border-0 shadow-none" />
-                </div>
+                <UserAvatar seed={userSeed} name={displayName} size={30} className="border-surface-border shadow-none" />
                 <span className="text-[13.5px] font-bold text-ink max-w-[110px] truncate">
                   {firstName}
                 </span>
@@ -226,7 +215,7 @@ function HeaderContent({ activePath }: HeaderProps = {}) {
               {isDropdownOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 mt-2.5 w-64 bg-white dark:bg-[#1E1A17] rounded-2xl border border-[#E7E2D6] dark:border-surface-border shadow-elevated p-2 z-50 animate-fade-in text-sm"
+                  className="absolute right-0 mt-2.5 w-64 bg-surface rounded-2xl border border-surface-border shadow-elevated p-2 z-50 animate-fade-in text-sm"
                 >
                   <div className="p-3 border-b border-surface-border/80 flex items-center gap-3 mb-1">
                     <UserAvatar seed={userSeed} name={displayName} size={36} />
@@ -288,14 +277,13 @@ function HeaderContent({ activePath }: HeaderProps = {}) {
           ) : (
             <Link
               href="/signin"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[13px] font-bold text-ink bg-[#F8F6F0] dark:bg-surface border border-[#E7E2D6] dark:border-surface-border hover:bg-white dark:hover:bg-surface-elevated hover:border-brand-400/60 transition shadow-2xs"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[13px] font-bold text-ink bg-surface-subtle border border-surface-border hover:bg-surface hover:border-accent-vermilion-border transition shadow-2xs"
             >
               <AppIcon name="login-linear" className="w-3.5 h-3.5 text-ink-muted" />
               <span>Sign in</span>
             </Link>
           )}
 
-          {/* Mobile Menu Toggle (< md) */}
           {!loadingUser && (
             <div className="md:hidden relative" ref={mobileMenuRef}>
               <IconButton
@@ -304,7 +292,7 @@ function HeaderContent({ activePath }: HeaderProps = {}) {
                 aria-expanded={isMobileMenuOpen}
                 aria-controls="mobile-nav"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="rounded-full border border-[#E7E2D6] dark:border-surface-border bg-[#F8F6F0] dark:bg-surface shadow-2xs"
+                className="rounded-full border border-surface-border bg-surface-subtle shadow-2xs"
                 size="sm"
               />
 
@@ -312,7 +300,7 @@ function HeaderContent({ activePath }: HeaderProps = {}) {
                 <nav
                   id="mobile-nav"
                   aria-label="Mobile Navigation"
-                  className="absolute right-0 top-full mt-2.5 w-64 bg-white dark:bg-[#1E1A17] rounded-3xl border border-[#E7E2D6] dark:border-surface-border shadow-elevated p-3 z-50 animate-fade-in"
+                  className="absolute right-0 top-full mt-2.5 w-64 bg-surface rounded-3xl border border-surface-border shadow-elevated p-3 z-50 animate-fade-in"
                 >
                   <div className="flex flex-col gap-1">
                     {navLinks.map((link) => {
@@ -326,7 +314,7 @@ function HeaderContent({ activePath }: HeaderProps = {}) {
                           className={cn(
                             "flex items-center gap-2.5 px-3 py-2.5 rounded-2xl text-sm font-semibold transition",
                             isActive
-                              ? "text-brand-700 dark:text-brand-400 bg-brand-500/10 font-bold"
+                              ? "text-accent-vermilion bg-accent-vermilion-light font-bold"
                               : "text-ink-secondary hover:bg-canvas"
                           )}
                         >
@@ -347,7 +335,7 @@ function HeaderContent({ activePath }: HeaderProps = {}) {
                       </Link>
                     )}
 
-                    <div className="sm:hidden mt-2 pt-2 border-t border-surface-border grid grid-cols-2 gap-1.5">
+                    <div className="mt-2 pt-2 border-t border-surface-border grid grid-cols-2 gap-1.5">
                       <button
                         type="button"
                         onClick={() => setTheme(THEME_CYCLE[theme].next)}
@@ -379,8 +367,8 @@ function HeaderContent({ activePath }: HeaderProps = {}) {
 
 function HeaderFallback() {
   return (
-    <header className="sticky top-2 sm:top-3.5 z-40 w-full flex justify-center pointer-events-none px-3 sm:px-6">
-      <div className="pointer-events-auto flex items-center justify-between gap-4 w-full max-w-4xl min-h-[56px] px-4 py-1.5 bg-white/95 dark:bg-[#1E1A17]/95 backdrop-blur-xl border border-[#E4DDD3]/90 dark:border-white/10 rounded-full shadow-[inset_0_1px_1.5px_rgba(255,255,255,0.95),0_2px_8px_-1px_rgba(0,0,0,0.04),0_10px_24px_-5px_rgba(0,0,0,0.07)]">
+    <header className="sticky top-2 sm:top-3.5 z-40 w-full flex justify-center pointer-events-none px-3 sm:px-6 print:hidden">
+      <div className={PILL_SURFACE_CLASS}>
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-surface-muted" />
           <div className="w-20 h-5 rounded bg-surface-muted" />
