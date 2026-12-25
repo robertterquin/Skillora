@@ -45,6 +45,13 @@ export const INITIAL_MESSAGES: OwlMessage[] = [
 const STORAGE_CONSULTATIONS_KEY = "skillora_owl_consultations";
 const STORAGE_ACTIVE_ID_KEY = "skillora_active_consultation_id";
 
+function createConsultationId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `consultation-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 function deriveConsultationTitle(prompt: string): string {
   const cleaned = prompt
     .replace(/^(help me|suggest|build|i want to learn|how to|teach me|tell me about|what is|give me)\s+/i, "")
@@ -133,10 +140,7 @@ export function useOwlChat(options: UseOwlChatOptions = {}) {
     const nextId = currentUser?.id ?? null;
     prevUserIdRef.current = nextId;
     if (prevId && !nextId) {
-      const freshId =
-        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-          ? crypto.randomUUID()
-          : `consultation-${Date.now()}`;
+      const freshId = createConsultationId();
       const freshSession: OwlConsultation = {
         id: freshId,
         title: "New Inquiry",
@@ -180,7 +184,7 @@ export function useOwlChat(options: UseOwlChatOptions = {}) {
 
       if (!Array.isArray(list) || list.length === 0) {
         const defaultSession: OwlConsultation = {
-          id: `consultation-${Date.now()}`,
+          id: createConsultationId(),
           title: "New Inquiry",
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -323,7 +327,7 @@ export function useOwlChat(options: UseOwlChatOptions = {}) {
 
   const startNewConsultation = useCallback(() => {
     stopVoice();
-    const newId = `consultation-${Date.now()}`;
+    const newId = createConsultationId();
     const newSession: OwlConsultation = {
       id: newId,
       title: "New Inquiry",
@@ -386,7 +390,7 @@ export function useOwlChat(options: UseOwlChatOptions = {}) {
         const next = prev.filter((c) => c.id !== id);
 
         if (next.length === 0) {
-          const freshId = `consultation-${Date.now()}`;
+          const freshId = createConsultationId();
           const freshSession: OwlConsultation = {
             id: freshId,
             title: "New Inquiry",
@@ -439,7 +443,7 @@ export function useOwlChat(options: UseOwlChatOptions = {}) {
       consultationService.clearUserConsultations(supabase, user.id);
     }
 
-    const freshId = `consultation-${Date.now()}`;
+    const freshId = createConsultationId();
     const freshSession: OwlConsultation = {
       id: freshId,
       title: "New Inquiry",

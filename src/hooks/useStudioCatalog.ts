@@ -6,12 +6,16 @@ import { INITIAL_SKILLS, normalizeSkillId } from "@/lib/catalog-data";
 import { getSupabase } from "@/lib/supabase";
 import { fetchLiveSkills } from "@/services/skillsService";
 import { readJSON, writeJSON, STORAGE_KEYS } from "@/lib/storage";
+import { useAuth } from "@/hooks/useAuth";
 
 export function useStudioCatalog() {
+  const { user, isLoading: authLoading } = useAuth();
+  const userId = user?.id ?? null;
   const [allSkills, setAllSkills] = useState<Skill[]>(INITIAL_SKILLS);
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
+    if (authLoading) return;
     let cancelled = false;
 
     fetchLiveSkills(getSupabase()).then((live) => {
@@ -33,7 +37,7 @@ export function useStudioCatalog() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [userId, authLoading]);
 
   const rememberSkill = useCallback((skill: Skill) => {
     const id = normalizeSkillId(skill.id);

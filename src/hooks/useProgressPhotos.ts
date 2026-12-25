@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { normalizeSkillId } from "@/lib/catalog-data";
 import { resizeImage } from "@/lib/resize-image";
@@ -26,8 +26,26 @@ type Store = Record<string, Partial<Record<PhotoKind, ProgressPhoto>>>;
 
 export function useProgressPhotos(userId: string | null): ProgressPhotosApi | null {
   const [photos, setPhotos] = useState<Store>({});
+  const blobUrlsRef = useRef<Set<string>>(new Set());
+
+  const revokeUrl = useCallback((url?: string) => {
+    if (url && blobUrlsRef.current.has(url)) {
+      URL.revokeObjectURL(url);
+      blobUrlsRef.current.delete(url);
+    }
+  }, []);
 
   useEffect(() => {
+    const urls = blobUrlsRef.current;
+    return () => {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      urls.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    blobUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    blobUrlsRef.current.clear();
     setPhotos({});
     if (!userId) return;
     let cancelled = false;
@@ -92,15 +110,19 @@ export function useProgressPhotos(userId: string | null): ProgressPhotosApi | nu
         throw rowError;
       }
 
-      const old = photos[id]?.[kind]?.path;
-      if (old && old !== path) storage.remove([old]).catch(() => undefined);
+      const old = photos[id]?.[kind];
+      if (old?.path && old.path !== path) storage.remove([old.path]).catch(() => undefined);
+      revokeUrl(old?.url);
+
+      const objectUrl = URL.createObjectURL(blob);
+      blobUrlsRef.current.add(objectUrl);
 
       setPhotos((prev) => ({
         ...prev,
-        [id]: { ...prev[id], [kind]: { path, createdAt: row.created_at, url: URL.createObjectURL(blob) } },
+        [id]: { ...prev[id], [kind]: { path, createdAt: row.created_at, url: objectUrl } },
       }));
     },
-    [userId, photos]
+    [userId, photos, revokeUrl]
   );
 
   const remove = useCallback(
@@ -116,14 +138,16 @@ export function useProgressPhotos(userId: string | null): ProgressPhotosApi | nu
         .eq("skill_id", id)
         .eq("kind", kind);
       if (error) throw error;
-      await getSupabase().storage.from(BUCKET).remove([photo.path]);
+      const { error: storageErr } = await getSupabase().storage.from(BUCKET).remove([photo.path]);
+      if (storageErr) console.warn("Could not remove progress photo from storage:", storageErr.message);
+      revokeUrl(photo.url);
       setPhotos((prev) => {
         const current = { ...prev[id] };
         delete current[kind];
         return { ...prev, [id]: current };
       });
     },
-    [userId, photos]
+    [userId, photos, revokeUrl]
   );
 
   return userId ? { get, loadUrls, upload, remove } : null;

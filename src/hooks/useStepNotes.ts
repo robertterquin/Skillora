@@ -13,6 +13,7 @@ type Notes = Record<string, string>;
 export function useStepNotes(userId: string | null, authReady: boolean) {
   const [notes, setNotes] = useState<Notes>({});
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const pendingFlushes = useRef<Record<string, () => void>>({});
 
   useEffect(() => {
     if (!authReady) return;
@@ -39,8 +40,18 @@ export function useStepNotes(userId: string | null, authReady: boolean) {
   }, [userId, authReady]);
 
   useEffect(() => {
-    const pending = timers.current;
-    return () => Object.values(pending).forEach(clearTimeout);
+    const timerMap = timers.current;
+    const flushMap = pendingFlushes.current;
+    return () => {
+      for (const [id, timer] of Object.entries(timerMap)) {
+        clearTimeout(timer);
+        delete timerMap[id];
+      }
+      for (const [id, flush] of Object.entries(flushMap)) {
+        delete flushMap[id];
+        flush();
+      }
+    };
   }, []);
 
   const getNote = useCallback((stepId: string) => notes[normalizeStepId(stepId)] ?? "", [notes]);
@@ -60,7 +71,9 @@ export function useStepNotes(userId: string | null, authReady: boolean) {
 
       if (!userId) return;
       clearTimeout(timers.current[id]);
-      timers.current[id] = setTimeout(() => {
+      const syncToCloud = () => {
+        delete timers.current[id];
+        delete pendingFlushes.current[id];
         const table = getSupabase().from("user_step_notes");
         const request = value.trim()
           ? table.upsert(
@@ -71,7 +84,9 @@ export function useStepNotes(userId: string | null, authReady: boolean) {
         Promise.resolve(request).then(({ error }) => {
           if (error) console.warn("Could not sync step note", error.message);
         });
-      }, CLOUD_SAVE_DELAY_MS);
+      };
+      pendingFlushes.current[id] = syncToCloud;
+      timers.current[id] = setTimeout(syncToCloud, CLOUD_SAVE_DELAY_MS);
     },
     [userId]
   );
@@ -79,7 +94,7 @@ export function useStepNotes(userId: string | null, authReady: boolean) {
   const copyNotes = useCallback(
     (stepIdMap: Record<string, string>) => {
       for (const [oldId, newId] of Object.entries(stepIdMap)) {
-        const note = notes[oldId];
+        const note = notes[normalizeStepId(oldId)] ?? notes[oldId];
         if (note) saveNote(newId, note);
       }
     },

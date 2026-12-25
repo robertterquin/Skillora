@@ -217,7 +217,8 @@ export async function syncPracticeStatsWithCloud(
       const remoteDates = Array.isArray(data.practice_dates) ? data.practice_dates : [];
       const remoteRecords =
         typeof data.sm2_records === "object" && data.sm2_records !== null ? data.sm2_records : {};
-      const remoteSeconds = Number(data.total_practice_seconds) || 0;
+      const remoteSeconds =
+        data.last_active_date === localStore.lastActiveDate ? Number(data.total_practice_seconds) || 0 : 0;
 
       const mergedStore = mergeSpacedRepetitionStores(localStore, remoteDates, remoteRecords, remoteSeconds);
       saveSpacedRepetitionStore(mergedStore);

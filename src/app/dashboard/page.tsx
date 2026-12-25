@@ -47,7 +47,7 @@ import type { SkillBundle } from "@/lib/bundles";
 import { GUEST_OWNER, isOwnSkill, makePersonalCopy } from "@/lib/personal-copy";
 import { aiService } from "@/services/aiService";
 import type { ReworkDirection } from "@/components/learning";
-import { CATEGORIES, isStepCompleted, normalizeSkillId, onlyCatalogSkills } from "@/lib/catalog-data";
+import { CATEGORIES, isStepCompleted, normalizeSkillId, normalizeStepId, onlyCatalogSkills } from "@/lib/catalog-data";
 import { filterSkills, getSkillProgress, pickFocusSkill, type DurationFilter } from "@/lib/skill-progress";
 import { readString, writeString, STORAGE_KEYS } from "@/lib/storage";
 import { playChime, playMechanicalClick, playStampThud, playWoodenThud } from "@/lib/workbench-audio";
@@ -181,8 +181,9 @@ function Studio() {
     playChime();
     toggleStep(stepId);
 
-    const skill = studioSkills.find((s) => s.steps?.some((st) => st.id === stepId));
-    const others = skill?.steps?.filter((st) => st.id !== stepId) ?? [];
+    const normTarget = normalizeStepId(stepId);
+    const skill = studioSkills.find((s) => s.steps?.some((st) => normalizeStepId(st.id) === normTarget));
+    const others = skill?.steps?.filter((st) => normalizeStepId(st.id) !== normTarget) ?? [];
     if (skill && others.every((st) => isStepCompleted(st.id, completedStepIds))) {
       window.setTimeout(() => {
         setPracticeSkill(null);
