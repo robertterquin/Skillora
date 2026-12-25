@@ -104,7 +104,13 @@ ${bodyHtml}
 </div></body></html>`;
 }
 
-async function sendEmail(to: string, subject: string, html: string, text: string, unsubscribeUrl: string) {
+async function sendEmail(
+  to: string,
+  subject: string,
+  html: string,
+  text: string,
+  oneClickUnsubscribeUrl: string
+) {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -118,7 +124,7 @@ async function sendEmail(to: string, subject: string, html: string, text: string
       html,
       text,
       headers: {
-        "List-Unsubscribe": `<${unsubscribeUrl}>`,
+        "List-Unsubscribe": `<${oneClickUnsubscribeUrl}>`,
         "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
       },
     }),
@@ -173,6 +179,7 @@ async function handleUser(db: SupabaseClient, prefs: Prefs, siteUrl: string): Pr
   const done = new Set(learner.completions.map((c) => c.step_id));
   const next = pickNextStep(learner.skills, done);
   const unsubscribeUrl = `${siteUrl}/unsubscribe?token=${prefs.unsubscribe_token}`;
+  const oneClickUnsubscribeUrl = `${siteUrl}/api/reminders/unsubscribe?token=${prefs.unsubscribe_token}`;
   const hello = learner.firstName ? `Hi ${escapeHtml(learner.firstName)},` : "Hi,";
   const sent: string[] = [];
 
@@ -187,7 +194,13 @@ async function handleUser(db: SupabaseClient, prefs: Prefs, siteUrl: string): Pr
       const text = `${learner.firstName ? `Hi ${learner.firstName},` : "Hi,"} your next step is ready${
         minutes ? ` (about ${minutes} min)` : ""
       }: ${next.step.title} — ${next.skill.title}, step ${next.step.step_number} of ${next.total}.\n\n${siteUrl}/dashboard\n\nUnsubscribe: ${unsubscribeUrl}`;
-      await sendEmail(learner.email, `Your next step: ${next.step.title}`, emailShell(title, body, siteUrl, unsubscribeUrl), text, unsubscribeUrl);
+      await sendEmail(
+        learner.email,
+        `Your next step: ${next.step.title}`,
+        emailShell(title, body, siteUrl, unsubscribeUrl),
+        text,
+        oneClickUnsubscribeUrl
+      );
       sent.push("reminder");
     }
     await db.from("reminder_preferences").update({ last_reminder_on: now.date }).eq("user_id", prefs.user_id);
@@ -211,7 +224,13 @@ async function handleUser(db: SupabaseClient, prefs: Prefs, siteUrl: string): Pr
     const text = `Your week on Skillora: ${daysPractised}/7 practice days, ${stepsThisWeek} steps done.${
       next ? ` Next up: ${next.step.title} (${next.skill.title}).` : ""
     }\n\n${siteUrl}/dashboard\n\nUnsubscribe: ${unsubscribeUrl}`;
-    await sendEmail(learner.email, "Your week on Skillora", emailShell("Your week", body, siteUrl, unsubscribeUrl), text, unsubscribeUrl);
+    await sendEmail(
+      learner.email,
+      "Your week on Skillora",
+      emailShell("Your week", body, siteUrl, unsubscribeUrl),
+      text,
+      oneClickUnsubscribeUrl
+    );
     await db.from("reminder_preferences").update({ last_recap_on: now.date }).eq("user_id", prefs.user_id);
     sent.push("recap");
   }
