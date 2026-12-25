@@ -92,6 +92,7 @@ export function Modal({ onClose, children, className, overlayClassName, labelled
 
   return createPortal(
     <motion.div
+      data-modal-portal="true"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}

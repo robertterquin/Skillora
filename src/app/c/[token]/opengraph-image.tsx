@@ -7,8 +7,9 @@ export const alt = "Skillora certificate of mastery";
 
 export default async function Image({ params }: { params: { token: string } }) {
   const cert = await getPublicCertificate(params.token);
-  const name = cert?.name ?? "Skillora";
-  const skill = cert?.skill.title ?? "Certificate of mastery";
+  const name = (cert?.name ?? "Skillora").slice(0, 60);
+  const skill = (cert?.skill.title ?? "Certificate of mastery").slice(0, 90);
+  const skillFontSize = skill.length > 42 ? 48 : skill.length > 26 ? 58 : 72;
   const date = cert
     ? new Date(cert.certifiedAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
     : "";
@@ -43,7 +44,7 @@ export default async function Image({ params }: { params: { token: string } }) {
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <span style={{ fontSize: 36, color: "#625D55" }}>{name}</span>
-            <span style={{ fontSize: 72, fontStyle: "italic", lineHeight: 1.1, marginTop: 12 }}>{skill}</span>
+            <span style={{ fontSize: skillFontSize, fontStyle: "italic", lineHeight: 1.12, marginTop: 12 }}>{skill}</span>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 28, color: "#2D5A43" }}>
             <span style={{ display: "flex", alignItems: "center", gap: 12 }}>

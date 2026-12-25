@@ -17,8 +17,15 @@ export interface SkillAssessmentModalProps {
   skill: Skill | null;
   onPass: (skillId: string) => void;
   isAlreadyCertified?: boolean;
+  certifiedAt?: string;
   userName?: string;
   credentialId?: string;
+}
+
+function formatIssueDate(iso?: string): string {
+  const date = iso ? new Date(iso) : new Date();
+  const valid = Number.isNaN(date.getTime()) ? new Date() : date;
+  return valid.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
 }
 
 export function SkillAssessmentModal({
@@ -27,6 +34,7 @@ export function SkillAssessmentModal({
   skill,
   onPass,
   isAlreadyCertified = false,
+  certifiedAt,
   userName = "Scholar",
   credentialId,
 }: SkillAssessmentModalProps) {
@@ -39,18 +47,11 @@ export function SkillAssessmentModal({
   const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0);
   const [userAnswers, setUserAnswers] = useState<Record<number, "A" | "B" | "C" | "D">>({});
   const [isAnswerRevealed, setIsAnswerRevealed] = useState(false);
-  const [certifiedDate, setCertifiedDate] = useState<string>(() =>
-    new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
-  );
+  const [certifiedDate, setCertifiedDate] = useState<string>(() => formatIssueDate(certifiedAt));
 
   useEffect(() => {
     if (isOpen) {
-      const today = new Date().toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      });
-      setCertifiedDate(today);
+      setCertifiedDate(formatIssueDate(isAlreadyCertified ? certifiedAt : undefined));
 
       if (isAlreadyCertified) {
         setStage("diploma");
@@ -61,7 +62,7 @@ export function SkillAssessmentModal({
       setUserAnswers({});
       setIsAnswerRevealed(false);
     }
-  }, [isOpen, isAlreadyCertified]);
+  }, [isOpen, isAlreadyCertified, certifiedAt]);
 
   const startExam = async () => {
     if (!skill) return;

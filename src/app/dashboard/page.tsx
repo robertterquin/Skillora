@@ -543,6 +543,7 @@ function Studio() {
               skill={examSkill}
               onPass={handlePass}
               isAlreadyCertified={isCertified(examSkill.id)}
+              certifiedAt={userId ? getShare(examSkill.id)?.certifiedAt : undefined}
               userName={user?.user_metadata?.full_name || user?.email?.split("@")[0] || "Learner"}
               credentialId={credentialId(userId ? getShare(examSkill.id)?.token : undefined)}
             />
